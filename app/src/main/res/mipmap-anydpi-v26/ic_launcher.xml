@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Adaptive icon（Android 8.0+）：
+  - 背景层 drawable-xxxhdpi/ic_launcher_background.png 是整幅图标（已裁掉源图深色圆角边框），铺满 108dp 画布；
+  - 前景层刻意留空：主体已经在背景层里全幅铺开，任何形状的蒙版（圆形/方圆/方形）都不会切掉牛头主体，
+    因此不需要额外留 66dp 安全区内容。
+  低版本设备使用 mipmap-*/ic_launcher.png（自带圆角与透明外边缘）。
+-->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+</adaptive-icon>

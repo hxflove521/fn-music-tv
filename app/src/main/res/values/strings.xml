@@ -1,0 +1,20 @@
+<resources>
+    <!-- 应用名：清单 android:label、启动器/桌面名称都取这里 -->
+    <string name="app_name">飞牛音乐</string>
+
+    <!--
+      关于页文案集中区：设置页「关于」面板只读取下面这些资源，
+      改文案 / 换作者 / 换链接只需改本文件，不用动 Kotlin 代码。
+      版本号不在这里，固定取构建配置（BuildConfig.VERSION_NAME / VERSION_CODE，源自 version.properties）。
+      结构：品牌名 + 一句话介绍 + 版权 → 左列；版本 / 作者 / GitHub → 中列；更新检查 → 右列。
+    -->
+    <string name="about_brand">@string/app_name</string>
+    <string name="about_tagline">Android TV 飞牛音乐第三方客户端</string>
+    <string name="about_copyright">© 2026 飞牛音乐</string>
+    <string name="about_version_label">版本</string>
+    <string name="about_version_format">%1$s（%2$d）</string>
+    <string name="about_author_label">作者</string>
+    <string name="about_author">hxflove521</string>
+    <string name="about_github_label">GitHub</string>
+    <string name="about_github">github.com/hxflove521/fn-music-tv</string>
+</resources>

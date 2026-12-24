@@ -1,0 +1,4 @@
+# Keep shell scripts and the Gradle wrapper in LF so Linux CI can execute them
+*.sh text eol=lf
+gradlew text eol=lf
+*.bat text eol=crlf
