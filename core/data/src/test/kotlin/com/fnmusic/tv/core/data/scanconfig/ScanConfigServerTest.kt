@@ -52,7 +52,7 @@ class ScanConfigServerTest {
             val csp = connection.getHeaderField("Content-Security-Policy")
             assertTrue(csp.contains("default-src 'none'"))
             assertTrue(csp.contains("connect-src 'self'"))
-            assertTrue(body.contains("回声台"))
+            assertTrue(body.contains("飞牛音乐"))
             assertTrue(body.contains("X-Config-Key"))
             assertTrue(body.contains("location.hash"))
         } finally {

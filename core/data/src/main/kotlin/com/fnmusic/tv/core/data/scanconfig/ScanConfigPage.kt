@@ -10,7 +10,7 @@ internal val SCAN_CONFIG_PAGE_HTML: String = """
     <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>回声台 · 手机配置</title>
+    <title>飞牛音乐 · 手机配置</title>
     <style>
     :root{color-scheme:dark}
     *{box-sizing:border-box}
@@ -40,7 +40,7 @@ internal val SCAN_CONFIG_PAGE_HTML: String = """
     </head>
     <body>
     <div class="card">
-    <h1>回声台</h1>
+    <h1>飞牛音乐</h1>
     <p class="sub">在手机上调整播放样式与歌词外观，保存后电视端立即生效。</p>
     <p class="status" id="status">正在连接电视…</p>
 

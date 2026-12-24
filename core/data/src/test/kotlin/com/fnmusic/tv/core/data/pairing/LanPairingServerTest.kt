@@ -31,7 +31,7 @@ class LanPairingServerTest {
             assertEquals(200, connection.responseCode)
             assertEquals("no-store", connection.getHeaderField("Cache-Control"))
             assertEquals("no-referrer", connection.getHeaderField("Referrer-Policy"))
-            assertTrue(body.contains("回声台"))
+            assertTrue(body.contains("飞牛音乐"))
             assertTrue(body.contains("gcmEncrypt"))
             assertTrue(body.contains("location.hash"))
         } finally {

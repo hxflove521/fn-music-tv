@@ -10,7 +10,7 @@ internal val PAIRING_PAGE_HTML: String = """
     <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>回声台 · 手机登录</title>
+    <title>飞牛音乐 · 手机登录</title>
     <style>
     :root{color-scheme:dark}
     *{box-sizing:border-box}
@@ -30,7 +30,7 @@ internal val PAIRING_PAGE_HTML: String = """
     </head>
     <body>
     <div class="card">
-    <h1>回声台</h1>
+    <h1>飞牛音乐</h1>
     <p class="sub">在手机上输入飞牛音乐账号密码，电视端会立即登录。</p>
     <form id="pairform" autocomplete="off">
     <label for="u">账号</label>
