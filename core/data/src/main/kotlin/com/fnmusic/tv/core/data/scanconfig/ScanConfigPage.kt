@@ -25,6 +25,16 @@ internal val SCAN_CONFIG_PAGE_HTML: String = """
     .seg{display:flex;flex-wrap:wrap;gap:8px}
     .seg button{flex:0 0 auto;min-width:72px;height:38px;padding:0 14px;border-radius:19px;border:1px solid #2f3836;background:#171d1c;color:#cfd8d5;font-size:14px}
     .seg button.on{border-color:#e2725b;background:#3a2723;color:#ffffff}
+    .sortlist{display:flex;flex-direction:column;gap:6px}
+    .sortrow{display:flex;align-items:center;gap:6px;padding:5px 6px;border-radius:10px;border:1px solid #2f3836;background:#171d1c}
+    .sortrow.on{border-color:#4fbf9f}
+    .sortrow.off{opacity:.55}
+    .sortrow .toggle{flex:1;text-align:left;height:34px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:#cfd8d5;font-size:14px}
+    .sortrow.on .toggle{color:#ffffff;font-weight:600}
+    .sortrow .toggle::before{content:"○ ";color:#8b9794}
+    .sortrow.on .toggle::before{content:"● ";color:#4fbf9f}
+    .sortrow .move{width:34px;height:34px;border-radius:8px;border:1px solid #2f3836;background:#22292a;color:#cfd8d5;font-size:14px}
+    .sortrow .move:disabled{opacity:.3}
     .hint{font-size:12px;color:#6d7876;margin:8px 0 0;line-height:1.6}
     .file{display:block;margin:12px 0 0;font-size:13px;color:#8b9794}
     input[type=file]{display:block;width:100%;margin-top:6px;padding:10px;border-radius:10px;border:1px dashed #2f3836;background:#141918;color:#cfd8d5;font-size:13px}
@@ -52,10 +62,11 @@ internal val SCAN_CONFIG_PAGE_HTML: String = """
     <p class="hint">“随机”在每次进入全屏歌词或切歌时，于封面与动态背景之间随机二选一。</p>
 
     <h2>首页显示</h2>
-    <p class="hint">入口与栏目可单独关闭；三个内容栏目至少保留一个。</p>
-    <div class="seg" id="homeEntries"></div>
+    <p class="hint">点击名称显示或隐藏，用 ↑ ↓ 调整顺序；内容栏目至少保留一个。</p>
+    <p class="hint">入口卡片</p>
+    <div class="sortlist" id="homeEntries"></div>
     <p class="hint">内容栏目</p>
-    <div class="seg" id="homeSections"></div>
+    <div class="sortlist" id="homeSections"></div>
 
     <h2>全屏歌词字号</h2>
     <div class="seg" id="sizes"></div>
@@ -113,8 +124,8 @@ internal val SCAN_CONFIG_PAGE_HTML: String = """
       var SIZES = [["Small", "小"], ["Medium", "标准"], ["Large", "大"], ["ExtraLarge", "特大"]];
       var FAMILIES = [["System", "系统默认"], ["Sans", "思源黑体"], ["Serif", "思源宋体"], ["Custom", "自定义"]];
       var POLICIES = [["CoverFirst", "封面优先"], ["AlwaysBackground", "强制背景"], ["Random", "随机"]];
-      var ENTRIES = [["Roam", "漫游"], ["Favorites", "收藏"], ["RecentPlayed", "最近播放"], ["Playlists", "我的歌单"]];
-      var SECTIONS = [["RecentPlayed", "最近播放"], ["RecentAddedTracks", "最近添加歌曲"], ["RecentAddedAlbums", "最近添加专辑"]];
+      var ENTRIES = [["RecentListening", "最近在听"], ["Roam", "漫游"], ["Favorites", "收藏"], ["RecentPlayed", "最近播放"], ["Playlists", "我的歌单"]];
+      var SECTIONS = [["RecentPlayed", "最近播放"], ["RecentAddedTracks", "最近添加歌曲"], ["RecentAddedAlbums", "最近添加专辑"], ["MyPlaylists", "我的歌单"]];
 
       function setStatus(text, kind) {
         statusLine.textContent = text;
@@ -171,25 +182,69 @@ internal val SCAN_CONFIG_PAGE_HTML: String = """
         });
       }
 
-      function renderToggle(elementId, items, current, onToggle) {
+      function renderSortable(elementId, definitions, current, minOne, onSave) {
         var container = document.getElementById(elementId);
         container.textContent = "";
-        items.forEach(function (item) {
-          var button = document.createElement("button");
-          button.type = "button";
-          button.textContent = item[1];
-          if (current.indexOf(item[0]) >= 0) button.setAttribute("class", "on");
-          button.addEventListener("click", function () {
-            onToggle(item[0], current.indexOf(item[0]) < 0);
-          });
-          container.appendChild(button);
+        var visible = (current || []).filter(function (name) {
+          return definitions.some(function (item) { return item[0] === name; });
         });
-      }
-
-      function toggleValue(definitions, current, name, visible) {
-        return definitions.filter(function (item) {
-          return item[0] === name ? visible : current.indexOf(item[0]) >= 0;
-        }).map(function (item) { return item[0]; });
+        var hidden = definitions.map(function (item) { return item[0]; }).filter(function (name) {
+          return visible.indexOf(name) < 0;
+        });
+        var labels = {};
+        definitions.forEach(function (item) { labels[item[0]] = item[1]; });
+        visible.concat(hidden).forEach(function (name) {
+          var isOn = visible.indexOf(name) >= 0;
+          var row = document.createElement("div");
+          row.setAttribute("class", "sortrow " + (isOn ? "on" : "off"));
+          var toggle = document.createElement("button");
+          toggle.type = "button";
+          toggle.setAttribute("class", "toggle");
+          toggle.textContent = labels[name];
+          toggle.addEventListener("click", function () {
+            if (isOn && minOne && visible.length <= 1) {
+              setStatus("内容栏目至少保留一个。", "warn");
+              return;
+            }
+            var next = visible.slice();
+            if (isOn) {
+              next = next.filter(function (item) { return item !== name; });
+            } else {
+              next.push(name);
+            }
+            onSave(next);
+          });
+          var up = document.createElement("button");
+          up.type = "button";
+          up.setAttribute("class", "move");
+          up.textContent = "↑";
+          up.disabled = !isOn || visible.indexOf(name) === 0;
+          up.addEventListener("click", function () {
+            var pos = visible.indexOf(name);
+            if (pos <= 0) return;
+            var next = visible.slice();
+            next[pos - 1] = name;
+            next[pos] = visible[pos - 1];
+            onSave(next);
+          });
+          var down = document.createElement("button");
+          down.type = "button";
+          down.setAttribute("class", "move");
+          down.textContent = "↓";
+          down.disabled = !isOn || visible.indexOf(name) === visible.length - 1;
+          down.addEventListener("click", function () {
+            var pos = visible.indexOf(name);
+            if (pos < 0 || pos >= visible.length - 1) return;
+            var next = visible.slice();
+            next[pos + 1] = name;
+            next[pos] = visible[pos + 1];
+            onSave(next);
+          });
+          row.appendChild(toggle);
+          row.appendChild(up);
+          row.appendChild(down);
+          container.appendChild(row);
+        });
       }
 
       function renderSegments() {
@@ -198,11 +253,11 @@ internal val SCAN_CONFIG_PAGE_HTML: String = """
         renderSegment("sizes", SIZES, state.lyricsFontSize, function (value) { pick({ lyricsFontSize: value }); });
         renderSegment("families", FAMILIES, state.lyricsFontFamily, function (value) { pick({ lyricsFontFamily: value }); });
         renderSegment("policies", POLICIES, state.backgroundPolicy, function (value) { pick({ backgroundPolicy: value }); });
-        renderToggle("homeEntries", ENTRIES, state.homeEntries || [], function (name, visible) {
-          pick({ homeEntries: toggleValue(ENTRIES, state.homeEntries || [], name, visible) });
+        renderSortable("homeEntries", ENTRIES, state.homeEntries || [], false, function (next) {
+          pick({ homeEntries: next });
         });
-        renderToggle("homeSections", SECTIONS, state.homeSections || [], function (name, visible) {
-          pick({ homeSections: toggleValue(SECTIONS, state.homeSections || [], name, visible) });
+        renderSortable("homeSections", SECTIONS, state.homeSections || [], true, function (next) {
+          pick({ homeSections: next });
         });
       }
 

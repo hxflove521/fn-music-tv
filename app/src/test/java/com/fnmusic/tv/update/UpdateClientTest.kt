@@ -57,7 +57,7 @@ class UpdateClientTest {
     @Test fun `follows same host redirect to latest release manifest`() = runBlocking {
         val apkUrl = server.url("/releases/22/app.apk")
         val target = server.url("/update.json")
-        server.enqueue(MockResponse.Builder().code(302).header("Location", target.toString()).build())
+        server.enqueue(MockResponse.Builder().code(302).addHeader("Location", target.toString()).build())
         server.enqueue(MockResponse.Builder().body(manifest(apkUrl.toString())).build())
 
         val result = UpdateClient(server.url("/latest/update.json").toString(), client).fetchManifest()
@@ -68,7 +68,7 @@ class UpdateClientTest {
     @Test fun `rejects excessive redirects`() = runBlocking {
         val loopUrl = server.url("/update.json")
         repeat(MAX_UPDATE_REDIRECTS + 1) {
-            server.enqueue(MockResponse.Builder().code(302).header("Location", loopUrl.toString()).build())
+            server.enqueue(MockResponse.Builder().code(302).addHeader("Location", loopUrl.toString()).build())
         }
 
         assertThrows(UpdateFailure::class.java) {

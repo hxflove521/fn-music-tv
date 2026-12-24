@@ -155,8 +155,8 @@ class AppPreferencesTest {
         preferences.bindNamespace("server:user")
         assertTrue(
             preferences.setHomeVisibility(
-                entries = setOf(HomeEntry.Roam, HomeEntry.Playlists),
-                sections = setOf(HomeSection.RecentAddedAlbums),
+                entries = listOf(HomeEntry.Playlists, HomeEntry.Roam),
+                sections = listOf(HomeSection.MyPlaylists, HomeSection.RecentAddedAlbums),
             ),
         )
 
@@ -164,17 +164,17 @@ class AppPreferencesTest {
         restarted.bindNamespace("server:user")
 
         assertEquals(
-            setOf(HomeEntry.Roam, HomeEntry.Playlists),
+            listOf(HomeEntry.Playlists, HomeEntry.Roam),
             restarted.state.value.homeVisibility.entries,
         )
         assertEquals(
-            setOf(HomeSection.RecentAddedAlbums),
+            listOf(HomeSection.MyPlaylists, HomeSection.RecentAddedAlbums),
             restarted.state.value.homeVisibility.sections,
         )
 
-        assertFalse(restarted.setHomeVisibility(emptySet(), emptySet()))
+        assertFalse(restarted.setHomeVisibility(emptyList(), emptyList()))
         assertEquals(
-            setOf(HomeSection.RecentAddedAlbums),
+            listOf(HomeSection.MyPlaylists, HomeSection.RecentAddedAlbums),
             restarted.state.value.homeVisibility.sections,
         )
     }

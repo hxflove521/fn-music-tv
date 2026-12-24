@@ -12,8 +12,11 @@ import com.fnmusic.tv.core.model.preferences.LyricsBackgroundKind
 import com.fnmusic.tv.core.model.preferences.LyricsBackgroundPolicy
 import com.fnmusic.tv.core.model.preferences.LyricsFontFamily
 import com.fnmusic.tv.core.model.preferences.LyricsFontSize
+import com.fnmusic.tv.core.model.preferences.homeEntriesFromStored
+import com.fnmusic.tv.core.model.preferences.homeSectionsFromStored
 import com.fnmusic.tv.core.model.preferences.homeVisibilityFromStored
 import com.fnmusic.tv.core.model.preferences.lyricsBackgroundKindFromStored
+import com.fnmusic.tv.core.model.preferences.withDefaultsAppended
 import com.fnmusic.tv.core.model.preferences.lyricsBackgroundPolicyFromStored
 import com.fnmusic.tv.core.model.preferences.lyricsFontFamilyFromStored
 import com.fnmusic.tv.core.model.preferences.lyricsFontSizeFromStored
@@ -129,18 +132,19 @@ class AppPreferences(context: Context, private val localStore: LocalStore) {
     }
 
     /**
-     * 保存首页入口与栏目可见性；栏目全部关闭时拒绝修改并返回 false。
+     * 保存首页入口与栏目的可见性与顺序；栏目全部关闭时拒绝修改并返回 false。
      */
-    fun setHomeVisibility(entries: Set<HomeEntry>, sections: Set<HomeSection>): Boolean {
+    fun setHomeVisibility(entries: List<HomeEntry>, sections: List<HomeSection>): Boolean {
         if (sections.isEmpty()) return false
-        val orderedEntries = HomeEntry.entries.filter(entries::contains)
-        val orderedSections = HomeSection.entries.filter(sections::contains)
+        val orderedEntries = entries.distinct()
+        val orderedSections = sections.distinct()
         store.edit()
             .putString(HOME_ENTRIES, orderedEntries.joinToString(",") { it.name })
             .putString(HOME_SECTIONS, orderedSections.joinToString(",") { it.name })
+            .putInt(HOME_LAYOUT_VERSION, HOME_LAYOUT_VERSION_CURRENT)
             .apply()
         _state.value = _state.value.copy(
-            homeVisibility = HomeVisibility(orderedEntries.toSet(), orderedSections.toSet()),
+            homeVisibility = HomeVisibility(orderedEntries, orderedSections),
         )
         return true
     }
@@ -200,6 +204,23 @@ class AppPreferences(context: Context, private val localStore: LocalStore) {
                 store.edit().remove(LEGACY_LYRICS_VIDEO_URI).remove(LEGACY_LYRICS_VIDEO_URL).apply()
             }
         }
+        val entriesRaw = store.getString(HOME_ENTRIES, null)
+        val sectionsRaw = store.getString(HOME_SECTIONS, null)
+        val homeVisibility = if (store.getInt(HOME_LAYOUT_VERSION, 1) < HOME_LAYOUT_VERSION_CURRENT) {
+            // 旧版偏好没有“最近在听”入口与“我的歌单”栏目，按原有顺序补齐新项后升级版本号
+            HomeVisibility(
+                entries = homeEntriesFromStored(entriesRaw).withDefaultsAppended(HomeEntry.entries),
+                sections = homeSectionsFromStored(sectionsRaw).withDefaultsAppended(HomeSection.entries),
+            ).also { migrated ->
+                store.edit()
+                    .putString(HOME_ENTRIES, migrated.entries.joinToString(",") { it.name })
+                    .putString(HOME_SECTIONS, migrated.sections.joinToString(",") { it.name })
+                    .putInt(HOME_LAYOUT_VERSION, HOME_LAYOUT_VERSION_CURRENT)
+                    .apply()
+            }
+        } else {
+            homeVisibilityFromStored(entriesRaw, sectionsRaw)
+        }
         return copy(
             lyricsFontSize = lyricsFontSizeFromStored(store.getString(LYRICS_FONT_SIZE, null)),
             lyricsFontFamily = lyricsFontFamilyFromStored(store.getString(LYRICS_FONT_FAMILY, null)),
@@ -209,10 +230,7 @@ class AppPreferences(context: Context, private val localStore: LocalStore) {
             lyricsBackgroundPolicy = lyricsBackgroundPolicyFromStored(
                 store.getString(LYRICS_BACKGROUND_POLICY, null),
             ),
-            homeVisibility = homeVisibilityFromStored(
-                entriesRaw = store.getString(HOME_ENTRIES, null),
-                sectionsRaw = store.getString(HOME_SECTIONS, null),
-            ),
+            homeVisibility = homeVisibility,
         )
     }
 
@@ -237,5 +255,7 @@ class AppPreferences(context: Context, private val localStore: LocalStore) {
         private const val LEGACY_LYRICS_VIDEO_URL = "lyrics_video_url"
         private const val HOME_ENTRIES = "home_visible_entries"
         private const val HOME_SECTIONS = "home_visible_sections"
+        private const val HOME_LAYOUT_VERSION = "home_layout_version"
+        private const val HOME_LAYOUT_VERSION_CURRENT = 2
     }
 }

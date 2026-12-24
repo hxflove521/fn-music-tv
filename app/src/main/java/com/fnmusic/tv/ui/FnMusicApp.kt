@@ -248,7 +248,7 @@ internal fun LoginScreen(
     val rememberFocus = remember { FocusRequester() }
     val httpsFocus = remember { FocusRequester() }
     val loginFocus = remember { FocusRequester() }
-    val pairingFocus = remember { FocusRequester() }
+    val qrFocus = remember { FocusRequester() }
     val fnIdInput = ConnectionResolver.isFnId(server)
     val validServer = fnIdInput || ServerUrlNormalizer.normalize(server, https) is ServerUrlResult.Valid
     val canSubmit = !submitting && validServer && username.isNotBlank() &&
@@ -286,23 +286,33 @@ internal fun LoginScreen(
                     label = "NAS 地址或 FNID",
                     modifier = Modifier.weight(1f),
                     downFocus = usernameFocus,
-                    rightFocus = historyFocus.takeIf { loginHistory.isNotEmpty() || recentServers.isNotEmpty() },
+                    rightFocus = qrFocus,
                     inputModifier = Modifier.focusRequester(serverFocus).focusProperties {
-                        right = if (loginHistory.isNotEmpty() || recentServers.isNotEmpty()) {
-                            historyFocus
-                        } else {
-                            FocusRequester.Cancel
-                        }
+                        right = qrFocus
                         down = usernameFocus
                     },
                 )
+                LoginActionButton(
+                    enabled = validServer && !submitting,
+                    onClick = { showPairing = true },
+                    modifier = Modifier.size(52.dp)
+                        .semantics { contentDescription = "手机扫码登录" }
+                        .focusProperties {
+                            left = serverFocus
+                            right = historyFocus
+                            down = usernameFocus
+                        }
+                        .focusRequester(qrFocus),
+                ) {
+                    QrCodeIcon(enabled = validServer && !submitting)
+                }
                 LoginActionButton(
                     enabled = loginHistory.isNotEmpty() || recentServers.isNotEmpty(),
                     onClick = { showServerHistory = true },
                     modifier = Modifier.size(52.dp)
                         .semantics { contentDescription = "历史" }
                         .focusProperties {
-                            left = serverFocus
+                            left = qrFocus
                             down = usernameFocus
                         }
                         .focusRequester(historyFocus),
@@ -453,7 +463,7 @@ internal fun LoginScreen(
                     .semantics { contentDescription = "登录" }
                     .focusProperties {
                         up = httpsFocus
-                        down = pairingFocus
+                        down = FocusRequester.Cancel
                     }
                     .focusRequester(loginFocus),
             ) {
@@ -463,25 +473,6 @@ internal fun LoginScreen(
                     color = if (canSubmit) FnColors.Text else FnColors.Muted,
                     fontSize = 23.sp,
                     fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            LoginActionButton(
-                enabled = validServer && !submitting,
-                onClick = { showPairing = true },
-                modifier = Modifier.fillMaxWidth().height(46.dp)
-                    .semantics { contentDescription = "手机扫码登录" }
-                    .focusProperties {
-                        up = loginFocus
-                        down = FocusRequester.Cancel
-                    }
-                    .focusRequester(pairingFocus),
-            ) {
-                Text(
-                    if (validServer) "手机扫码登录" else "手机扫码登录（需先填写服务器地址）",
-                    modifier = Modifier.fillMaxWidth(),
-                    color = if (validServer && !submitting) FnColors.Text else FnColors.Muted,
-                    fontSize = 19.sp,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -679,6 +670,38 @@ private fun HistoryIcon(enabled: Boolean) {
             strokeWidth = stroke,
             cap = StrokeCap.Round,
         )
+    }
+}
+
+@Composable
+private fun QrCodeIcon(enabled: Boolean) {
+    val color = if (enabled) FnColors.Text else FnColors.Muted
+    Canvas(Modifier.size(26.dp)) {
+        val stroke = 2.dp.toPx()
+        val unit = size.minDimension / 7f
+        fun finder(x: Int, y: Int) {
+            drawRect(
+                color = color,
+                topLeft = androidx.compose.ui.geometry.Offset(x * unit, y * unit),
+                size = androidx.compose.ui.geometry.Size(3 * unit, 3 * unit),
+                style = Stroke(stroke),
+            )
+            drawRect(
+                color = color,
+                topLeft = androidx.compose.ui.geometry.Offset((x + 1) * unit, (y + 1) * unit),
+                size = androidx.compose.ui.geometry.Size(unit, unit),
+            )
+        }
+        finder(0, 0)
+        finder(4, 0)
+        finder(0, 4)
+        listOf(4 to 4, 6 to 4, 4 to 6, 5 to 5, 3 to 5, 5 to 3).forEach { (x, y) ->
+            drawRect(
+                color = color,
+                topLeft = androidx.compose.ui.geometry.Offset(x * unit, y * unit),
+                size = androidx.compose.ui.geometry.Size(unit, unit),
+            )
+        }
     }
 }
 

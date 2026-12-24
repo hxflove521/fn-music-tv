@@ -27,15 +27,15 @@ enum class LyricsBackgroundKind { Image, Video }
  */
 enum class LyricsBackgroundPolicy { CoverFirst, AlwaysBackground, Random }
 
-/** 首页四个入口块，顺序即页面上的排列顺序。 */
-enum class HomeEntry { Roam, Favorites, RecentPlayed, Playlists }
+/** 首页入口卡片，列表顺序即页面上的排列顺序。 */
+enum class HomeEntry { RecentListening, Roam, Favorites, RecentPlayed, Playlists }
 
-/** 首页三个内容栏目，至少保留一个。 */
-enum class HomeSection { RecentPlayed, RecentAddedTracks, RecentAddedAlbums }
+/** 首页内容栏目，至少保留一个；列表顺序即页面上的排列顺序。 */
+enum class HomeSection { RecentPlayed, RecentAddedTracks, RecentAddedAlbums, MyPlaylists }
 
 data class HomeVisibility(
-    val entries: Set<HomeEntry> = HomeEntry.entries.toSet(),
-    val sections: Set<HomeSection> = HomeSection.entries.toSet(),
+    val entries: List<HomeEntry> = HomeEntry.entries.toList(),
+    val sections: List<HomeSection> = HomeSection.entries.toList(),
 ) {
     fun shows(entry: HomeEntry): Boolean = entry in entries
 
@@ -86,15 +86,22 @@ fun homeVisibilityFromStored(entriesRaw: String?, sectionsRaw: String?): HomeVis
     sections = homeSectionsFromStored(sectionsRaw),
 )
 
-fun homeEntriesFromStored(raw: String?): Set<HomeEntry> {
-    if (raw == null) return HomeEntry.entries.toSet()
-    val parsed = raw.split(',').mapNotNull { token -> HomeEntry.entries.firstOrNull { it.name == token } }
-    return parsed.toSet().ifEmpty { HomeEntry.entries.toSet() }
+fun homeEntriesFromStored(raw: String?): List<HomeEntry> =
+    orderedFromStored(raw, HomeEntry.entries)
+
+fun homeSectionsFromStored(raw: String?): List<HomeSection> =
+    orderedFromStored(raw, HomeSection.entries)
+
+/** 按存储顺序解析，保留用户主动隐藏的项；损坏或清空时回落到全部可见。 */
+private fun <T : Enum<T>> orderedFromStored(raw: String?, defaults: List<T>): List<T> {
+    if (raw == null) return defaults
+    val parsed = raw.split(',').mapNotNull { token -> defaults.firstOrNull { it.name == token } }
+    return parsed.distinct().ifEmpty { defaults }
 }
 
-fun homeSectionsFromStored(raw: String?): Set<HomeSection> {
-    if (raw == null) return HomeSection.entries.toSet()
-    val parsed = raw.split(',').mapNotNull { token -> HomeSection.entries.firstOrNull { it.name == token } }
-    // 至少保留一个栏目，损坏或清空存储时回落到全部可见。
-    return parsed.toSet().ifEmpty { HomeSection.entries.toSet() }
+/** 旧版偏好迁移：保留原有顺序，并把新增项追加到末尾。 */
+fun <T : Enum<T>> List<T>.withDefaultsAppended(defaults: List<T>): List<T> {
+    val result = toMutableList()
+    defaults.filterNot(result::contains).forEach(result::add)
+    return result
 }

@@ -348,10 +348,10 @@ class ScanConfigServer(
             clearCustomFont = fields.optionalBoolean("clearCustomFont"),
             homeEntries = entriesRaw?.map { raw ->
                 HomeEntry.entries.firstOrNull { it.name == raw } ?: throw InvalidPayload()
-            }?.toSet(),
+            },
             homeSections = sectionsRaw?.map { raw ->
                 HomeSection.entries.firstOrNull { it.name == raw } ?: throw InvalidPayload()
-            }?.toSet(),
+            },
         )
     } catch (cause: Exception) {
         null
@@ -400,10 +400,10 @@ class ScanConfigServer(
         put("backgroundKind", state.backgroundKind.name)
         put("backgroundPolicy", state.backgroundPolicy.name)
         put("homeEntries", buildJsonArray {
-            HomeEntry.entries.filter(state.homeEntries::contains).forEach { add(JsonPrimitive(it.name)) }
+            state.homeEntries.forEach { add(JsonPrimitive(it.name)) }
         })
         put("homeSections", buildJsonArray {
-            HomeSection.entries.filter(state.homeSections::contains).forEach { add(JsonPrimitive(it.name)) }
+            state.homeSections.forEach { add(JsonPrimitive(it.name)) }
         })
         put("remainingSeconds", state.remainingSeconds)
     }.toString()

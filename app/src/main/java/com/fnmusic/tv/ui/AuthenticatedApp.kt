@@ -203,6 +203,7 @@ internal fun AuthenticatedApp(
             onMy = { root(LibraryRoute.My) },
             onFavorites = { open(LibraryRoute.Favorites) },
             onAll = { open(LibraryRoute.AllPlaylists) },
+            onPlaylist = { open(LibraryRoute.PlaylistDetail(it)) },
             onAlbum = { open(LibraryRoute.AlbumDetail(it)) },
             onPlayer = { open(LibraryRoute.Player(null)) },
             onSearch = { open(LibraryRoute.Search(it)) },
@@ -572,6 +573,7 @@ private fun BrowseHome(
     onMy: () -> Unit,
     onFavorites: () -> Unit,
     onAll: () -> Unit,
+    onPlaylist: (Playlist) -> Unit,
     onAlbum: (Album) -> Unit,
     onPlayer: () -> Unit,
     onSearch: (String) -> Unit,
@@ -635,6 +637,7 @@ private fun BrowseHome(
     val recentPlayedRowFocus = remember { FocusRequester() }
     val recentRowFocus = remember { FocusRequester() }
     val albumRowFocus = remember { FocusRequester() }
+    val myPlaylistsRowFocus = remember { FocusRequester() }
     val nowPlayingEntryFocus = remember { FocusRequester() }
     val nowPlayingCardArtwork = remember(playback.nowPlayingIdentity?.coverId, playback.title) {
         featureArtworkSlots(
@@ -643,15 +646,21 @@ private fun BrowseHome(
             ),
         )
     }
-    // “听点什么”卡片：有当前播放时把它放在第一张，并隐藏“最近播放”，卡片总数仍为 4 张
+    // “听点什么”卡片按用户配置的顺序排列；无当前播放时“最近在听”不占位，有当前播放时“最近播放”不占位
     val homeEntries: List<Pair<String, FocusRequester>> = buildList {
-        if (playback.hasMedia) add(HOME_CARD_NOW_PLAYING to nowPlayingEntryFocus)
-        if (visibility.shows(HomeEntry.Roam)) add(HOME_CARD_ROAM to roamFocus)
-        if (visibility.shows(HomeEntry.Favorites)) add(HOME_CARD_FAVORITES to favoritesFocus)
-        if (!playback.hasMedia && visibility.shows(HomeEntry.RecentPlayed)) {
-            add(HOME_CARD_RECENT_PLAYED to recentPlayedEntryFocus)
+        visibility.entries.forEach { entry ->
+            when (entry) {
+                HomeEntry.RecentListening -> if (playback.hasMedia) {
+                    add(HOME_CARD_NOW_PLAYING to nowPlayingEntryFocus)
+                }
+                HomeEntry.Roam -> add(HOME_CARD_ROAM to roamFocus)
+                HomeEntry.Favorites -> add(HOME_CARD_FAVORITES to favoritesFocus)
+                HomeEntry.RecentPlayed -> if (!playback.hasMedia) {
+                    add(HOME_CARD_RECENT_PLAYED to recentPlayedEntryFocus)
+                }
+                HomeEntry.Playlists -> add(HOME_CARD_PLAYLISTS to playlistsEntryFocus)
+            }
         }
-        if (visibility.shows(HomeEntry.Playlists)) add(HOME_CARD_PLAYLISTS to playlistsEntryFocus)
     }
     val rowOneFirstFocus = homeEntries.firstOrNull()?.second
     val rowTwoFirstFocus = homeEntries.getOrNull(2)?.second
@@ -662,12 +671,14 @@ private fun BrowseHome(
         hasRecentPlayed = recentPlayed.isNotEmpty(),
         hasRecentTracks = recentTracks.isNotEmpty(),
         hasRecentAlbums = recentAlbums.isNotEmpty(),
+        hasMyPlaylists = playlists.isNotEmpty(),
     )
     val sectionFocusOrder: List<Pair<HomeSection, FocusRequester>> = focusableSections.map { section ->
         section to when (section) {
             HomeSection.RecentPlayed -> recentPlayedRowFocus
             HomeSection.RecentAddedTracks -> recentRowFocus
             HomeSection.RecentAddedAlbums -> albumRowFocus
+            HomeSection.MyPlaylists -> myPlaylistsRowFocus
         }
     }
     val firstSectionFocus = sectionFocusOrder.firstOrNull()?.second
@@ -754,14 +765,13 @@ private fun BrowseHome(
         if (initialFocusRequested) return@LaunchedEffect
         val availableKeys = buildList {
             addAll(homeEntries.map { it.first })
-            if (visibility.shows(HomeSection.RecentPlayed)) {
-                addAll(recentPlayed.indices.map { "recent-played:$it" })
-            }
-            if (visibility.shows(HomeSection.RecentAddedTracks)) {
-                addAll(recentTracks.map { "recent:${it.guid.value}" })
-            }
-            if (visibility.shows(HomeSection.RecentAddedAlbums)) {
-                addAll(recentAlbums.map { "album:${it.guid.value}" })
+            focusableSections.forEach { section ->
+                when (section) {
+                    HomeSection.RecentPlayed -> addAll(recentPlayed.indices.map { "recent-played:$it" })
+                    HomeSection.RecentAddedTracks -> addAll(recentTracks.map { "recent:${it.guid.value}" })
+                    HomeSection.RecentAddedAlbums -> addAll(recentAlbums.map { "album:${it.guid.value}" })
+                    HomeSection.MyPlaylists -> addAll(playlists.map { "playlist:${it.guid.value}" })
+                }
             }
         }
         focusedKey = focusedKey?.takeIf(availableKeys::contains) ?: availableKeys.firstOrNull()
@@ -860,134 +870,182 @@ private fun BrowseHome(
                 Spacer(Modifier.height(if (rowIndex == 0) 14.dp else 18.dp))
             }
             Spacer(Modifier.height(18.dp))
-            if (visibility.shows(HomeSection.RecentPlayed)) {
-                Text("最近播放", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(8.dp))
-                if (recentPlayed.isEmpty()) {
-                    Text("还没有播放记录", color = FnColors.Muted, fontSize = 14.sp)
-                } else {
-                    LazyRow(
-                        contentPadding = PaddingValues(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(18.dp),
-                    ) {
-                        itemsIndexed(
-                            recentPlayed,
-                            key = { _, item -> "recent-played:${item.mediaId}:${item.queueIndex}" },
-                        ) { index, item ->
-                            val key = "recent-played:$index"
-                            HomePlaylistLockup(
-                                title = item.title.ifBlank { "未知歌曲" },
-                                subtitle = item.artist.ifBlank { "最近播放" },
-                                coverId = item.coverId,
-                                modifier = Modifier
-                                    .focusProperties {
-                                        up = sectionUpTarget(HomeSection.RecentPlayed)
-                                        down = sectionDownTarget(HomeSection.RecentPlayed)
-                                            ?: FocusRequester.Cancel
-                                    }
-                                    .then(
-                                        if (index == 0) {
-                                            Modifier.focusRequester(recentPlayedRowFocus)
-                                        } else {
-                                            Modifier
+            visibility.sections.forEach { section ->
+                when (section) {
+                    HomeSection.RecentPlayed -> {
+                        Text("最近播放", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(8.dp))
+                        if (recentPlayed.isEmpty()) {
+                            Text("还没有播放记录", color = FnColors.Muted, fontSize = 14.sp)
+                        } else {
+                            LazyRow(
+                                contentPadding = PaddingValues(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                            ) {
+                                itemsIndexed(
+                                    recentPlayed,
+                                    key = { _, item -> "recent-played:${item.mediaId}:${item.queueIndex}" },
+                                ) { index, item ->
+                                    val key = "recent-played:$index"
+                                    HomePlaylistLockup(
+                                        title = item.title.ifBlank { "未知歌曲" },
+                                        subtitle = item.artist.ifBlank { "最近播放" },
+                                        coverId = item.coverId,
+                                        modifier = Modifier
+                                            .focusProperties {
+                                                up = sectionUpTarget(HomeSection.RecentPlayed)
+                                                down = sectionDownTarget(HomeSection.RecentPlayed)
+                                                    ?: FocusRequester.Cancel
+                                            }
+                                            .then(
+                                                if (index == 0) {
+                                                    Modifier.focusRequester(recentPlayedRowFocus)
+                                                } else {
+                                                    Modifier
+                                                },
+                                            )
+                                            .then(if (focusedKey == key) Modifier.focusRequester(contentFocus) else Modifier)
+                                            .onFocusChanged { if (it.isFocused) focusedKey = key },
+                                        onClick = {
+                                            focusedKey = key
+                                            container.playbackController.selectQueueItem(item.queueIndex)
+                                            onPlayer()
                                         },
                                     )
-                                    .then(if (focusedKey == key) Modifier.focusRequester(contentFocus) else Modifier)
-                                    .onFocusChanged { if (it.isFocused) focusedKey = key },
-                                onClick = {
-                                    focusedKey = key
-                                    container.playbackController.selectQueueItem(item.queueIndex)
-                                    onPlayer()
-                                },
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(18.dp))
+                    }
+                    HomeSection.RecentAddedTracks -> {
+                        Text("最近添加歌曲", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(8.dp))
+                        when (recentSection) {
+                            RecentTracksSection.Loading -> Text(
+                                "正在加载最近添加的歌曲…",
+                                color = FnColors.Muted,
+                                fontSize = 14.sp,
+                            )
+                            RecentTracksSection.Empty -> Text(
+                                "音乐库里还没有歌曲",
+                                color = FnColors.Muted,
+                                fontSize = 14.sp,
+                            )
+                            RecentTracksSection.Content -> LazyRow(
+                                contentPadding = PaddingValues(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                            ) {
+                                itemsIndexed(recentTracks, key = { _, track -> track.guid.value }) { index, track ->
+                                    val key = "recent:${track.guid.value}"
+                                    HomePlaylistLockup(
+                                        title = track.title,
+                                        subtitle = track.artistName ?: track.albumName ?: "歌曲",
+                                        coverId = track.coverId,
+                                        modifier = Modifier
+                                            .focusProperties {
+                                                up = sectionUpTarget(HomeSection.RecentAddedTracks)
+                                                down = sectionDownTarget(HomeSection.RecentAddedTracks)
+                                                    ?: FocusRequester.Cancel
+                                            }
+                                            .then(if (index == 0) Modifier.focusRequester(recentRowFocus) else Modifier)
+                                            .then(if (focusedKey == key) Modifier.focusRequester(contentFocus) else Modifier)
+                                            .onFocusChanged { if (it.isFocused) focusedKey = key },
+                                        onClick = {
+                                            focusedKey = key
+                                            playRecentTrack(track)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(18.dp))
+                    }
+                    HomeSection.RecentAddedAlbums -> {
+                        Text("最近添加专辑", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(8.dp))
+                        when {
+                            recentAlbums.isNotEmpty() -> LazyRow(
+                                contentPadding = PaddingValues(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                            ) {
+                                itemsIndexed(recentAlbums, key = { _, album -> album.guid.value }) { index, album ->
+                                    val key = "album:${album.guid.value}"
+                                    HomePlaylistLockup(
+                                        title = album.name,
+                                        subtitle = album.artistName ?: "专辑",
+                                        coverId = album.coverId,
+                                        modifier = Modifier
+                                            .focusProperties {
+                                                up = sectionUpTarget(HomeSection.RecentAddedAlbums)
+                                                down = sectionDownTarget(HomeSection.RecentAddedAlbums)
+                                                    ?: FocusRequester.Cancel
+                                            }
+                                            .then(if (index == 0) Modifier.focusRequester(albumRowFocus) else Modifier)
+                                            .then(if (focusedKey == key) Modifier.focusRequester(contentFocus) else Modifier)
+                                            .onFocusChanged { if (it.isFocused) focusedKey = key },
+                                        onClick = {
+                                            focusedKey = key
+                                            onAlbum(album)
+                                        },
+                                    )
+                                }
+                            }
+                            recentAlbumsLoaded -> Text(
+                                "音乐库里还没有专辑",
+                                color = FnColors.Muted,
+                                fontSize = 14.sp,
+                            )
+                            else -> Text(
+                                "正在加载最近添加的专辑…",
+                                color = FnColors.Muted,
+                                fontSize = 14.sp,
                             )
                         }
+                        Spacer(Modifier.height(18.dp))
                     }
-                }
-                Spacer(Modifier.height(18.dp))
-            }
-            if (visibility.shows(HomeSection.RecentAddedTracks)) {
-                Text("最近添加歌曲", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(8.dp))
-                when (recentSection) {
-                    RecentTracksSection.Loading -> Text(
-                        "正在加载最近添加的歌曲…",
-                        color = FnColors.Muted,
-                        fontSize = 14.sp,
-                    )
-                    RecentTracksSection.Empty -> Text(
-                        "音乐库里还没有歌曲",
-                        color = FnColors.Muted,
-                        fontSize = 14.sp,
-                    )
-                    RecentTracksSection.Content -> LazyRow(
-                        contentPadding = PaddingValues(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(18.dp),
-                    ) {
-                        itemsIndexed(recentTracks, key = { _, track -> track.guid.value }) { index, track ->
-                            val key = "recent:${track.guid.value}"
-                            HomePlaylistLockup(
-                                title = track.title,
-                                subtitle = track.artistName ?: track.albumName ?: "歌曲",
-                                coverId = track.coverId,
-                                modifier = Modifier
-                                    .focusProperties {
-                                        up = sectionUpTarget(HomeSection.RecentAddedTracks)
-                                        down = sectionDownTarget(HomeSection.RecentAddedTracks)
-                                            ?: FocusRequester.Cancel
-                                    }
-                                    .then(if (index == 0) Modifier.focusRequester(recentRowFocus) else Modifier)
-                                    .then(if (focusedKey == key) Modifier.focusRequester(contentFocus) else Modifier)
-                                    .onFocusChanged { if (it.isFocused) focusedKey = key },
-                                onClick = {
-                                    focusedKey = key
-                                    playRecentTrack(track)
-                                },
+                    HomeSection.MyPlaylists -> {
+                        Text("我的歌单", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(8.dp))
+                        when {
+                            playlists.isNotEmpty() -> LazyRow(
+                                contentPadding = PaddingValues(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                            ) {
+                                itemsIndexed(playlists, key = { _, playlist -> "playlist:${playlist.guid.value}" }) { index, playlist ->
+                                    val key = "playlist:${playlist.guid.value}"
+                                    HomePlaylistLockup(
+                                        title = playlist.name,
+                                        subtitle = "歌单",
+                                        coverId = playlist.coverId,
+                                        modifier = Modifier
+                                            .focusProperties {
+                                                up = sectionUpTarget(HomeSection.MyPlaylists)
+                                                down = sectionDownTarget(HomeSection.MyPlaylists)
+                                                    ?: FocusRequester.Cancel
+                                            }
+                                            .then(if (index == 0) Modifier.focusRequester(myPlaylistsRowFocus) else Modifier)
+                                            .then(if (focusedKey == key) Modifier.focusRequester(contentFocus) else Modifier)
+                                            .onFocusChanged { if (it.isFocused) focusedKey = key },
+                                        onClick = {
+                                            focusedKey = key
+                                            onPlaylist(playlist)
+                                        },
+                                    )
+                                }
+                            }
+                            playlistSnapshot.initialLoadCompleted -> Text(
+                                "音乐库里还没有歌单",
+                                color = FnColors.Muted,
+                                fontSize = 14.sp,
+                            )
+                            else -> Text(
+                                "正在加载歌单…",
+                                color = FnColors.Muted,
+                                fontSize = 14.sp,
                             )
                         }
+                        Spacer(Modifier.height(18.dp))
                     }
-                }
-                Spacer(Modifier.height(18.dp))
-            }
-            if (visibility.shows(HomeSection.RecentAddedAlbums)) {
-                Text("最近添加专辑", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(8.dp))
-                when {
-                    recentAlbums.isNotEmpty() -> LazyRow(
-                        contentPadding = PaddingValues(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(18.dp),
-                    ) {
-                        itemsIndexed(recentAlbums, key = { _, album -> album.guid.value }) { index, album ->
-                            val key = "album:${album.guid.value}"
-                            HomePlaylistLockup(
-                                title = album.name,
-                                subtitle = album.artistName ?: "专辑",
-                                coverId = album.coverId,
-                                modifier = Modifier
-                                    .focusProperties {
-                                        up = sectionUpTarget(HomeSection.RecentAddedAlbums)
-                                        down = sectionDownTarget(HomeSection.RecentAddedAlbums)
-                                            ?: FocusRequester.Cancel
-                                    }
-                                    .then(if (index == 0) Modifier.focusRequester(albumRowFocus) else Modifier)
-                                    .then(if (focusedKey == key) Modifier.focusRequester(contentFocus) else Modifier)
-                                    .onFocusChanged { if (it.isFocused) focusedKey = key },
-                                onClick = {
-                                    focusedKey = key
-                                    onAlbum(album)
-                                },
-                            )
-                        }
-                    }
-                    recentAlbumsLoaded -> Text(
-                        "音乐库里还没有专辑",
-                        color = FnColors.Muted,
-                        fontSize = 14.sp,
-                    )
-                    else -> Text(
-                        "正在加载最近添加的专辑…",
-                        color = FnColors.Muted,
-                        fontSize = 14.sp,
-                    )
                 }
             }
             (actionError ?: playlistSnapshot.error ?: recentTracksSnapshot.error ?: albumState.snapshot.error)
@@ -1527,11 +1585,13 @@ internal fun homeFocusableSections(
     hasRecentPlayed: Boolean,
     hasRecentTracks: Boolean,
     hasRecentAlbums: Boolean,
-): List<HomeSection> = HomeSection.entries.filter { section ->
-    visibility.shows(section) && when (section) {
+    hasMyPlaylists: Boolean = false,
+): List<HomeSection> = visibility.sections.filter { section ->
+    when (section) {
         HomeSection.RecentPlayed -> hasRecentPlayed
         HomeSection.RecentAddedTracks -> hasRecentTracks
         HomeSection.RecentAddedAlbums -> hasRecentAlbums
+        HomeSection.MyPlaylists -> hasMyPlaylists
     }
 }
 

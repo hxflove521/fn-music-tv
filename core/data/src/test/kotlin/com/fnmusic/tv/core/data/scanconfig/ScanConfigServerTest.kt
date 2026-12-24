@@ -31,8 +31,8 @@ class ScanConfigServerTest {
         backgroundUrl = null,
         backgroundKind = LyricsBackgroundKind.Image,
         backgroundPolicy = LyricsBackgroundPolicy.AlwaysBackground,
-        homeEntries = HomeEntry.entries.toSet(),
-        homeSections = HomeSection.entries.toSet(),
+        homeEntries = HomeEntry.entries.toList(),
+        homeSections = HomeSection.entries.toList(),
         remainingSeconds = 0,
     )
 
@@ -114,10 +114,14 @@ class ScanConfigServerTest {
             assertTrue(response.body.contains("\"backgroundUrl\":\"https://example.com/bg.gif\""))
             assertTrue(response.body.contains("\"backgroundKind\":\"Video\""))
             assertTrue(response.body.contains("\"backgroundPolicy\":\"CoverFirst\""))
-            assertTrue(response.body.contains("\"homeEntries\":[\"Roam\",\"Favorites\",\"RecentPlayed\",\"Playlists\"]"))
             assertTrue(
                 response.body.contains(
-                    "\"homeSections\":[\"RecentPlayed\",\"RecentAddedTracks\",\"RecentAddedAlbums\"]",
+                    "\"homeEntries\":[\"RecentListening\",\"Roam\",\"Favorites\",\"RecentPlayed\",\"Playlists\"]",
+                ),
+            )
+            assertTrue(
+                response.body.contains(
+                    "\"homeSections\":[\"RecentPlayed\",\"RecentAddedTracks\",\"RecentAddedAlbums\",\"MyPlaylists\"]",
                 ),
             )
             assertTrue(response.body.contains("\"remainingSeconds\":"))
@@ -162,14 +166,14 @@ class ScanConfigServerTest {
             val response = request(
                 "${baseUrl(started.url)}/api/settings",
                 "POST",
-                """{"homeEntries":["Roam","Playlists"],"homeSections":["RecentAddedAlbums"]}""".toByteArray(),
+                """{"homeEntries":["Playlists","Roam"],"homeSections":["MyPlaylists","RecentAddedAlbums"]}""".toByteArray(),
                 keyOf(started.url),
                 contentType = "application/json",
             )
             assertEquals(200, response.status)
             val update = handler.updates.single()
-            assertEquals(setOf(HomeEntry.Roam, HomeEntry.Playlists), update.homeEntries)
-            assertEquals(setOf(HomeSection.RecentAddedAlbums), update.homeSections)
+            assertEquals(listOf(HomeEntry.Playlists, HomeEntry.Roam), update.homeEntries)
+            assertEquals(listOf(HomeSection.MyPlaylists, HomeSection.RecentAddedAlbums), update.homeSections)
         } finally {
             server.close()
         }

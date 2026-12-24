@@ -21,8 +21,8 @@ data class ScanConfigState(
     val backgroundUrl: String?,
     val backgroundKind: LyricsBackgroundKind,
     val backgroundPolicy: LyricsBackgroundPolicy,
-    val homeEntries: Set<HomeEntry>,
-    val homeSections: Set<HomeSection>,
+    val homeEntries: List<HomeEntry>,
+    val homeSections: List<HomeSection>,
     val remainingSeconds: Long,
 )
 
@@ -39,8 +39,8 @@ data class ScanConfigUpdate(
     val clearBackgroundImage: Boolean = false,
     val backgroundPolicy: LyricsBackgroundPolicy? = null,
     val clearCustomFont: Boolean = false,
-    val homeEntries: Set<HomeEntry>? = null,
-    val homeSections: Set<HomeSection>? = null,
+    val homeEntries: List<HomeEntry>? = null,
+    val homeSections: List<HomeSection>? = null,
 )
 
 sealed interface ScanConfigResult {
