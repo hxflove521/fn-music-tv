@@ -155,6 +155,10 @@ class TrimMusicApi(
         return server.origin.resolve(prefix.trimEnd('/') + "/" + trimmed.removePrefix("/")).toString()
     }
 
+    /** 服务端为每首曲目生成的 HLS 播放列表地址固定由 guid 推导，可先入队、按需再申请转码会话。 */
+    fun hlsPlaylistUrl(guid: String): String =
+        transcodeStreamUrl("$API_PATH/track/hls/$guid/preset.m3u8")
+
     suspend fun hlsPlaylist(url: String): String {
         val parsed = url.toHttpUrlOrNull() ?: throw AppException(AppError.TranscodeUnavailable)
         val builder = Request.Builder().url(parsed)

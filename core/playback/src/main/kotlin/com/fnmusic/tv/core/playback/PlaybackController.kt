@@ -17,6 +17,7 @@ import com.fnmusic.tv.core.model.PlaybackCredentials
 import com.fnmusic.tv.core.model.PlaybackTrack
 import com.fnmusic.tv.core.model.RoamWindow
 import com.fnmusic.tv.core.model.Track
+import com.fnmusic.tv.core.model.audioFormatLabel
 import com.fnmusic.tv.core.model.playback.NowPlayingIdentity
 import com.fnmusic.tv.core.model.playback.PlayMode
 import com.fnmusic.tv.core.model.playback.QueueKind
@@ -618,7 +619,7 @@ class PlaybackController(
             .setTitle(track.title.ifBlank { old.title })
             .setArtist(track.artistName ?: old.artist)
             .setAlbumTitle(track.albumName ?: old.albumTitle)
-            .setExtras(mediaExtras(track.audioFormat ?: old.extras?.getString(AUDIO_FORMAT_KEY), coverId, durationMs))
+            .setExtras(mediaExtras(track.audioFormatLabel() ?: old.extras?.getString(AUDIO_FORMAT_KEY), coverId, durationMs))
             .build()
         val oldKey = presentationKey(current)
         val updated = current.buildUpon().setMediaMetadata(updatedMetadata).build()
@@ -1083,7 +1084,7 @@ class PlaybackController(
                 .setArtist(playback.track.artistName)
                 .setAlbumTitle(playback.track.albumName)
                 .setArtworkUri(playback.artworkUrl?.let(Uri::parse))
-                .setExtras(mediaExtras(playback.track.audioFormat, playback.track.coverId, playback.track.durationMs))
+                .setExtras(mediaExtras(playback.track.audioFormatLabel(), playback.track.coverId, playback.track.durationMs))
                 .build(),
         )
         .build()

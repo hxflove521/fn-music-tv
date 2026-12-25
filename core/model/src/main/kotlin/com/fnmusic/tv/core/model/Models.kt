@@ -108,6 +108,12 @@ data class PlaybackTrack(
 data class RoamNode(val roamId: String, val track: Track)
 data class RoamWindow(val previous: RoamNode?, val current: RoamNode, val next: RoamNode?)
 
+/** 列表与播放器统一显示的格式标签；CUE 分轨追加 `.CUE`，例如 `FLAC.CUE`。 */
+fun Track.audioFormatLabel(): String? {
+    val base = audioFormat?.trim()?.uppercase()?.takeIf(String::isNotEmpty) ?: return null
+    return if (isCue) "$base.CUE" else base
+}
+
 enum class PlayerStyle {
     Cover,
     Poster,

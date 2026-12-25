@@ -110,6 +110,7 @@ import com.fnmusic.tv.core.model.Page
 import com.fnmusic.tv.core.model.Playlist
 import com.fnmusic.tv.core.model.SearchResults
 import com.fnmusic.tv.core.model.Track
+import com.fnmusic.tv.core.model.audioFormatLabel
 import com.fnmusic.tv.core.model.preferences.HomeEntry
 import com.fnmusic.tv.core.model.preferences.HomeSection
 import com.fnmusic.tv.core.model.preferences.HomeVisibility
@@ -3746,7 +3747,7 @@ private fun DetailTrackColumnHeader() {
         Text("#", color = FnColors.Muted, fontSize = 12.sp, modifier = Modifier.width(54.dp))
         Text("歌曲", color = FnColors.Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
         Text("歌手", color = FnColors.Muted, fontSize = 12.sp, modifier = Modifier.width(220.dp))
-        Text("格式", color = FnColors.Muted, fontSize = 12.sp, textAlign = TextAlign.End, modifier = Modifier.width(72.dp))
+        Text("格式", color = FnColors.Muted, fontSize = 12.sp, textAlign = TextAlign.End, modifier = Modifier.width(84.dp))
         Text("时长", color = FnColors.Muted, fontSize = 12.sp, textAlign = TextAlign.End, modifier = Modifier.width(70.dp))
     }
 }
@@ -3760,7 +3761,7 @@ private fun DetailTrackRow(
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(5.dp)
-    val audioFormat = track.audioFormat?.takeIf(String::isNotBlank) ?: "—"
+    val audioFormat = track.audioFormatLabel() ?: "—"
     Button(
         enabled = enabled,
         onClick = onClick,
@@ -3813,7 +3814,7 @@ private fun DetailTrackRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.End,
-                modifier = Modifier.width(72.dp),
+                modifier = Modifier.width(84.dp),
             )
             Text(
                 formatDuration(track.durationMs ?: 0),

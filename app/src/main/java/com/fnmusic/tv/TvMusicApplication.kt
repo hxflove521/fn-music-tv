@@ -5,11 +5,13 @@ import com.fnmusic.tv.core.data.repository.SessionRepository
 import com.fnmusic.tv.core.data.repository.MusicRepository
 import com.fnmusic.tv.core.data.preferences.AppPreferences
 import com.fnmusic.tv.core.playback.PlaybackController
+import com.fnmusic.tv.core.playback.TranscodeSessionRenewalBridge
 import com.fnmusic.tv.core.data.local.LocalStore
 import com.fnmusic.tv.ui.CustomFontStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.runBlocking
 import com.fnmusic.tv.update.UpdateCoordinator
 
 class TvMusicApplication : Application() {
@@ -62,6 +64,9 @@ internal class AppContainer(private val application: Application) : AppUiDepende
     override val authenticatedActions: AuthenticatedAppActions = coordinator
 
     fun startPlaybackRuntime() {
+        TranscodeSessionRenewalBridge.register { guid ->
+            runBlocking(Dispatchers.IO) { musicRepository.renewTranscode(guid) }
+        }
         coordinator.start()
     }
 

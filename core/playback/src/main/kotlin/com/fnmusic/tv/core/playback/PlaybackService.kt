@@ -105,7 +105,7 @@ class PlaybackService : MediaSessionService() {
             .build()
         val httpFactory = createPlaybackHttpDataSourceFactory()
         val exoPlayer = ExoPlayer.Builder(this, createPlaybackRenderersFactory(this))
-            .setMediaSourceFactory(DefaultMediaSourceFactory(httpFactory))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(TranscodeAwareDataSourceFactory(httpFactory)))
             .setLoadControl(createPlaybackLoadControl())
             .build().apply {
             setAudioAttributes(audioAttributes, true)

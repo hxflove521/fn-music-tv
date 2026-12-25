@@ -398,19 +398,14 @@ class MusicRepository internal constructor(
 
     suspend fun prepareQueue(tracks: List<Track>): List<PlaybackTrack> {
         val api = session.requireApi()
+        // 服务端的转码会话会自行回收，一次性为整队列申请只会得到一批很快失效的会话。
+        // 这里只给出由 guid 推导出的播放列表地址，真正申请转码由播放数据源按需触发。
         return tracks.asSequence()
             .filter { it.accessStatus == null || it.accessStatus == 0 }
             .take(250)
-            .toList()
-            .mapNotNull { track ->
+            .map { track ->
                 val streamUrl = if (track.needsTranscode()) {
-                    try {
-                        resolveHlsUrl(track)
-                    } catch (cause: CancellationException) {
-                        throw cause
-                    } catch (_: Exception) {
-                        return@mapNotNull null
-                    }
+                    api.hlsPlaylistUrl(track.guid.value)
                 } else {
                     api.streamUrl(track.guid.value).toString()
                 }
@@ -420,6 +415,29 @@ class MusicRepository internal constructor(
                     track.coverId?.let { api.coverUrl(it, CoverVariant.Player.width).toString() },
                 )
             }
+            .toList()
+    }
+
+    /** 播放数据源在 HLS 会话失效（410 Gone / resource not found）时重新申请转码。 */
+    suspend fun renewTranscode(guid: String): Boolean = try {
+        session.authenticated { api ->
+            api.transcode(guid)
+            val playlistUrl = api.hlsPlaylistUrl(guid)
+            val deadline = System.currentTimeMillis() + RENEW_READY_TIMEOUT_MS
+            while (System.currentTimeMillis() < deadline) {
+                val text = runCatching { api.hlsPlaylist(playlistUrl) }.getOrNull()
+                if (text != null) {
+                    val playlist = parseHlsPlaylist(text, playlistUrl)
+                    if (playlist.isComplete && playlist.hasSegments) return@authenticated true
+                }
+                delay(HLS_POLL_INTERVAL_MS)
+            }
+            false
+        }
+    } catch (cause: CancellationException) {
+        throw cause
+    } catch (_: Exception) {
+        false
     }
 
     private suspend fun resolveHlsUrl(track: Track): String = session.authenticated { api ->
@@ -706,6 +724,7 @@ class MusicRepository internal constructor(
         const val FAVORITE_PAGE_SIZE = 50
         const val FAVORITE_SORT = "favoriteAt,desc"
         const val HLS_READY_TIMEOUT_MS = 60_000L
+        const val RENEW_READY_TIMEOUT_MS = 20_000L
         const val HLS_POLL_INTERVAL_MS = 1_000L
         const val MAX_HLS_VARIANT_HOPS = 3
         const val MAX_HLS_POLLS = 90

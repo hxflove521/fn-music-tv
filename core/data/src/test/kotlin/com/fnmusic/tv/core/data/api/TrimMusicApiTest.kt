@@ -672,6 +672,15 @@ class TrimMusicApiTest {
         )
     }
 
+    @Test fun `derived hls playlist url matches the transcode response path`() {
+        val api = api()
+
+        assertEquals(
+            api.transcodeStreamUrl("/music/api/v1/track/hls/guid-1/preset.m3u8"),
+            api.hlsPlaylistUrl("guid-1"),
+        )
+    }
+
     @Test fun `transcode quit posts track guid`() = runBlocking {
         server.enqueue(MockResponse.Builder().body("""{"code":0,"data":null}""").build())
 

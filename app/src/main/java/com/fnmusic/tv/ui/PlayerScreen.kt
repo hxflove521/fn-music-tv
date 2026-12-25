@@ -106,6 +106,7 @@ import com.fnmusic.tv.decodeArtwork
 import com.fnmusic.tv.core.data.repository.CurrentLyrics
 import com.fnmusic.tv.core.model.AppError
 import com.fnmusic.tv.core.model.PlayerStyle
+import com.fnmusic.tv.core.model.audioFormatLabel
 import com.fnmusic.tv.core.model.playback.QueueKind
 import com.fnmusic.tv.core.model.playback.PlayMode
 import com.fnmusic.tv.core.model.playback.PlaybackQueueItem
@@ -291,8 +292,7 @@ internal fun ImmersivePlayer(
         ?: "尚未选择歌曲"
     val artist = metadata?.artistName?.takeUnless(String::isBlank)
         ?: playback.artist
-    val audioFormat = metadata?.audioFormat?.takeUnless(String::isBlank)
-        ?: playback.audioFormat
+    val audioFormat = metadata?.audioFormatLabel() ?: playback.audioFormat
     val poster = preferences.playerStyle == PlayerStyle.Poster
     val artwork = rememberCurrentArtwork(
         identity = playback.nowPlayingIdentity,
