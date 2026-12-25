@@ -2,6 +2,8 @@ package com.fnmusic.tv.core.data.api
 
 import com.fnmusic.tv.core.data.server.NormalizedServer
 import com.fnmusic.tv.core.data.server.ConnectionAccess
+import com.fnmusic.tv.core.data.server.FnConnectCredentials
+import com.fnmusic.tv.core.data.server.FnConnectSigner
 import com.fnmusic.tv.core.data.repository.withCurrentResourceRetry
 import com.fnmusic.tv.core.model.AppError
 import com.fnmusic.tv.core.model.AppException
@@ -698,6 +700,7 @@ class TrimMusicApiTest {
             initialServer = NormalizedServer(origin, origin.resolve("proxy/music/api/v1/")!!, useHttps = false),
             client = TrimMusicApi.client(),
             token = { "raw-user-token" },
+            signAuthx = ::testAuthx,
         )
 
         assertEquals(
@@ -719,12 +722,23 @@ class TrimMusicApiTest {
         assertTrue(request.headers["authx"].orEmpty().startsWith("nonce="))
     }
 
+    private fun testAuthx(path: String, payload: String): String? = FnConnectSigner(
+        credentials = object : FnConnectCredentials {
+            override val isConfigured = true
+            override fun authxPrefix(): ByteArray = "test-prefix".toByteArray()
+            override fun apiKey(): ByteArray = "test-key".toByteArray()
+        },
+        nonceProvider = { "123456" },
+        timestampProvider = { "1700000000000" },
+    ).authx(path, payload)
+
     private fun api(client: OkHttpClient = TrimMusicApi.client()): TrimMusicApi {
         val origin = server.url("/")
         return TrimMusicApi(
             initialServer = NormalizedServer(origin, origin.resolve("music/api/v1/")!!, useHttps = false),
             client = client,
             token = { "raw-user-token" },
+            signAuthx = ::testAuthx,
         )
     }
 }

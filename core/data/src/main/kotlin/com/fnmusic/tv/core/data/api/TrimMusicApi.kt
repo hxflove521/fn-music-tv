@@ -2,6 +2,7 @@ package com.fnmusic.tv.core.data.api
 
 import com.fnmusic.tv.core.data.server.NormalizedServer
 import com.fnmusic.tv.core.data.server.ConnectionAccess
+import com.fnmusic.tv.core.data.server.FnConnectSigner
 import com.fnmusic.tv.core.model.AppError
 import com.fnmusic.tv.core.model.AppException
 import java.io.IOException
@@ -15,7 +16,6 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
-import kotlin.random.Random
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl
@@ -32,6 +32,9 @@ class TrimMusicApi(
     private val client: OkHttpClient,
     private val token: () -> String?,
     private val access: ConnectionAccess = ConnectionAccess(),
+    private val signAuthx: (path: String, payload: String) -> String? = { path, payload ->
+        FnConnectSigner().authx(path, payload)
+    },
 ) {
     @Volatile
     private var server: NormalizedServer = initialServer
@@ -175,26 +178,21 @@ class TrimMusicApi(
     /**
      * 飞牛音乐服务端对部分接口要求 `authx` 签名头：
      * md5(prefix + "_" + path + "_" + nonce + "_" + ts + "_" + md5hex(payload) + "_" + key)。
+     * 前缀与密钥只随构建环境注入（见 generateFnConnectPayload），未配置时不下发该头。
      */
     private fun authxHeaders(url: HttpUrl, payload: String): Map<String, String> {
         val signedPath = url.encodedPath.let { path ->
             val index = path.lastIndexOf(API_PATH)
             if (index >= 0) path.substring(index) else path
         }
-        val nonce = String.format(java.util.Locale.ROOT, "%06d", 100_000 + Random.nextInt(900_000))
-        val timestamp = System.currentTimeMillis().toString()
-        val source = listOf(SIGN_PREFIX, signedPath, nonce, timestamp, md5Hex(payload), SIGN_KEY).joinToString("_")
-        return mapOf("authx" to "nonce=$nonce&timestamp=$timestamp&sign=${md5Hex(source)}")
+        val header = signAuthx(signedPath, payload) ?: return emptyMap()
+        return mapOf("authx" to header)
     }
 
     private fun signedQuery(url: HttpUrl): String = url.queryParameterNames
         .sorted()
         .flatMap { name -> url.queryParameterValues(name).map { value -> "$name=$value" } }
         .joinToString("&")
-
-    private fun md5Hex(text: String): String =
-        MessageDigest.getInstance("MD5").digest(text.toByteArray(Charsets.UTF_8))
-            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
 
     fun streamUrl(guid: String) = server.resolveApi("track/stream").newBuilder().addQueryParameter("guid", guid).build()
 
@@ -391,8 +389,6 @@ class TrimMusicApi(
         private const val API_PATH = "/music/api/v1"
         private const val MAX_API_REDIRECTS = 5
         private const val SEARCH_PAGE_SIZE = 50
-        private const val SIGN_PREFIX = "NDzZTVxnRKP8Z0jXg1VAMonaG8akvh"
-        private const val SIGN_KEY = "6D5602D4-A342-4799-A0F0-BB795E7167D0"
         private val transcodeJson = Json {
             encodeDefaults = true
             explicitNulls = false
