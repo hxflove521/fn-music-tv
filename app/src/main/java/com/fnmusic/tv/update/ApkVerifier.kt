@@ -26,10 +26,24 @@ internal class ApkVerifier(private val context: Context) : UpdateApkVerifier {
             throw UpdateFailure("更新安装包的版本号无效")
         }
         val installed = packageManager.getPackageInfo(context.packageName, signingInfoFlags())
-        if (!signerSetsMatch(signerDigests(candidate), signerDigests(installed))) {
+        if (!signerSetsMatch(archiveSignerDigests(file, candidate), signerDigests(installed))) {
             throw UpdateFailure("更新安装包签名不匹配")
         }
         file
+    }
+
+    /**
+     * Android 9 上 `getPackageArchiveInfo` 搭配 `GET_SIGNING_CERTIFICATES` 解析 APK 文件时
+     * 可能不返回签名信息（`signingInfo` 为空，已安装包不受影响），导致与已安装版本比对失败。
+     * 此时退回旧版 `GET_SIGNATURES` 读取归档签名。
+     */
+    private fun archiveSignerDigests(file: File, candidate: PackageInfo): Set<String> {
+        val modern = signerDigests(candidate)
+        if (modern.isNotEmpty()) return modern
+        @Suppress("DEPRECATION")
+        val legacy = context.packageManager.getPackageArchiveInfo(file.absolutePath, PackageManager.GET_SIGNATURES)
+            ?: return emptySet()
+        return signerDigests(legacy)
     }
 
     private fun installedVersionCode(): Long =
@@ -57,12 +71,15 @@ private fun versionCode(packageInfo: PackageInfo): Long =
 
 internal fun signerDigests(packageInfo: PackageInfo): Set<String> {
     val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        packageInfo.signingInfo?.apkContentsSigners.orEmpty()
+        packageInfo.signingInfo?.apkContentsSigners?.takeIf { it.isNotEmpty() }
+            ?: legacySignatures(packageInfo)
     } else {
-        @Suppress("DEPRECATION")
-        packageInfo.signatures.orEmpty()
+        legacySignatures(packageInfo)
     }
     return signatures.mapTo(mutableSetOf()) { signature ->
         MessageDigest.getInstance("SHA-256").digest(signature.toByteArray()).joinToString("") { "%02x".format(it) }
     }
 }
+
+@Suppress("DEPRECATION")
+private fun legacySignatures(packageInfo: PackageInfo) = packageInfo.signatures.orEmpty()
