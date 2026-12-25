@@ -602,7 +602,7 @@ class PlayerUiStateTest {
                     queueTrack("p0"),
                     queueTrack("blocked-1", accessStatus = 1),
                     queueTrack("p2"),
-                    queueTrack("cue-1", isCue = true),
+                    queueTrack("blocked-3", accessStatus = 1),
                     queueTrack("p4"),
                 ),
                 page = 1,
@@ -614,7 +614,7 @@ class PlayerUiStateTest {
                 items = listOf(
                     queueTrack("blocked-2", accessStatus = 1),
                     queueTrack("p6"),
-                    queueTrack("cue-2", isCue = true),
+                    queueTrack("blocked-4", accessStatus = 1),
                     queueTrack("p8"),
                     queueTrack("p9"),
                 ),

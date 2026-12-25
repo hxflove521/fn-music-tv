@@ -69,7 +69,7 @@ internal fun createPlaybackHttpDataSourceFactory(): DefaultHttpDataSource.Factor
 internal fun playbackRequestHeaders(token: String, accessCode: String?, relayMode: Boolean): Map<String, String> =
     buildMap {
         put("Authorization", token)
-        if (relayMode) put("Cookie", "music-token=$token; mode=relay")
+        put("Cookie", if (relayMode) "music-token=$token; mode=relay" else "music-token=$token")
         if (!accessCode.isNullOrBlank()) {
             put("x-access-code", accessCode)
             put("x-access-source", "app")

@@ -13,7 +13,9 @@ import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlin.random.Random
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl
@@ -126,6 +128,69 @@ class TrimMusicApi(
 
     suspend fun roamPrevious(deviceId: String, roamId: String): RoamWindowDto =
         get("track/roam-previous", "deviceId" to deviceId, "relativeRoamId" to roamId)
+
+    suspend fun transcode(guid: String, bitrate: Int? = null): TranscodeResultDto {
+        // codec/channel 带默认值，必须开启 encodeDefaults，否则 output 会被序列化成 {}。
+        val payload = transcodeJson.encodeToString(TranscodeRequestDto(guid, TranscodeOutputDto(bitrate = bitrate)))
+        val url = server.resolveApi("track/transcode")
+        val builder = Request.Builder().url(url)
+            .post(payload.toRequestBody("application/json".toMediaType()))
+        authxHeaders(url, payload).forEach { (name, value) -> builder.header(name, value) }
+        return execute(builder, authenticated = true)
+    }
+
+    suspend fun transcodeQuit(guid: String) {
+        postUnit("track/transcode/quit", TranscodeQuitRequestDto(guid))
+    }
+
+    /**
+     * 转码接口返回的 m3u8 地址是相对服务根路径（含反代前缀）的路径，而不是相对 API base。
+     */
+    fun transcodeStreamUrl(url: String): String {
+        val trimmed = url.trim()
+        if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) {
+            return trimmed
+        }
+        val prefix = server.apiBase.encodedPath.trimEnd('/').removeSuffix(API_PATH)
+        return server.origin.resolve(prefix.trimEnd('/') + "/" + trimmed.removePrefix("/")).toString()
+    }
+
+    suspend fun hlsPlaylist(url: String): String {
+        val parsed = url.toHttpUrlOrNull() ?: throw AppException(AppError.TranscodeUnavailable)
+        val builder = Request.Builder().url(parsed)
+        authxHeaders(parsed, signedQuery(parsed)).forEach { (name, value) -> builder.header(name, value) }
+        return executeResponse(builder, authenticated = true) { response ->
+            val body = response.body.string()
+            if (!body.trimStart().startsWith("#EXTM3U")) {
+                throw AppException(AppError.TranscodeUnavailable)
+            }
+            body
+        }
+    }
+
+    /**
+     * 飞牛音乐服务端对部分接口要求 `authx` 签名头：
+     * md5(prefix + "_" + path + "_" + nonce + "_" + ts + "_" + md5hex(payload) + "_" + key)。
+     */
+    private fun authxHeaders(url: HttpUrl, payload: String): Map<String, String> {
+        val signedPath = url.encodedPath.let { path ->
+            val index = path.lastIndexOf(API_PATH)
+            if (index >= 0) path.substring(index) else path
+        }
+        val nonce = String.format(java.util.Locale.ROOT, "%06d", 100_000 + Random.nextInt(900_000))
+        val timestamp = System.currentTimeMillis().toString()
+        val source = listOf(SIGN_PREFIX, signedPath, nonce, timestamp, md5Hex(payload), SIGN_KEY).joinToString("_")
+        return mapOf("authx" to "nonce=$nonce&timestamp=$timestamp&sign=${md5Hex(source)}")
+    }
+
+    private fun signedQuery(url: HttpUrl): String = url.queryParameterNames
+        .sorted()
+        .flatMap { name -> url.queryParameterValues(name).map { value -> "$name=$value" } }
+        .joinToString("&")
+
+    private fun md5Hex(text: String): String =
+        MessageDigest.getInstance("MD5").digest(text.toByteArray(Charsets.UTF_8))
+            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
 
     fun streamUrl(guid: String) = server.resolveApi("track/stream").newBuilder().addQueryParameter("guid", guid).build()
 
@@ -319,8 +384,15 @@ class TrimMusicApi(
     }
 
     companion object {
+        private const val API_PATH = "/music/api/v1"
         private const val MAX_API_REDIRECTS = 5
         private const val SEARCH_PAGE_SIZE = 50
+        private const val SIGN_PREFIX = "NDzZTVxnRKP8Z0jXg1VAMonaG8akvh"
+        private const val SIGN_KEY = "6D5602D4-A342-4799-A0F0-BB795E7167D0"
+        private val transcodeJson = Json {
+            encodeDefaults = true
+            explicitNulls = false
+        }
 
         fun client(): OkHttpClient = OkHttpClient.Builder()
             .followRedirects(false)

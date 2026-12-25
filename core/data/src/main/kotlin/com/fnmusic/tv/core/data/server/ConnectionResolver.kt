@@ -42,7 +42,7 @@ data class ConnectionAccess(
     fun headers(token: String? = null): Map<String, String> = buildMap {
         if (token != null) put("Authorization", token)
         val cookies = buildList {
-            if (token != null && relayMode) add("music-token=$token")
+            if (token != null) add("music-token=$token")
             if (relayMode) add("mode=relay")
         }
         if (cookies.isNotEmpty()) put("Cookie", cookies.joinToString("; "))

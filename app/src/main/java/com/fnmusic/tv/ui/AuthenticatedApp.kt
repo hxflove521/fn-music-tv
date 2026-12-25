@@ -714,17 +714,17 @@ private fun BrowseHome(
     val scope = rememberCoroutineScope()
 
     fun playRecentTrack(track: Track) {
-        val queue = runCatching { container.musicRepository.prepareQueue(recentTracks) }
-            .getOrElse { failure ->
-                actionError = (failure as? AppException)?.error ?: AppError.Unknown(failure.message)
-                return
-            }
-        val startIndex = queue.indexOfFirst { it.track.guid == track.guid }
-        if (startIndex < 0) {
-            actionError = AppError.UnavailableTrack
-            return
-        }
         scope.launch {
+            val queue = runCatching { container.musicRepository.prepareQueue(recentTracks) }
+                .getOrElse { failure ->
+                    actionError = (failure as? AppException)?.error ?: AppError.Unknown(failure.message)
+                    return@launch
+                }
+            val startIndex = queue.indexOfFirst { it.track.guid == track.guid }
+            if (startIndex < 0) {
+                actionError = AppError.UnavailableTrack
+                return@launch
+            }
             val transition = runCatching { container.playbackController.playQueue(queue, startIndex) }
                 .getOrElse { failure ->
                     actionError = AppError.Unknown(failure.message)
@@ -1350,18 +1350,20 @@ private fun SearchScreen(
 
     fun playTrack(track: Track) {
         if (startPending) return
-        val queue = runCatching { container.musicRepository.prepareQueue(results?.tracks.orEmpty()) }
-            .getOrElse { failure ->
-                actionError = (failure as? AppException)?.error ?: AppError.Unknown(failure.message)
-                return
-            }
-        val index = queue.indexOfFirst { it.track.guid == track.guid }
-        if (index < 0) {
-            actionError = AppError.UnavailableTrack
-            return
-        }
         startPending = true
         scope.launch {
+            val queue = runCatching { container.musicRepository.prepareQueue(results?.tracks.orEmpty()) }
+                .getOrElse { failure ->
+                    actionError = (failure as? AppException)?.error ?: AppError.Unknown(failure.message)
+                    startPending = false
+                    return@launch
+                }
+            val index = queue.indexOfFirst { it.track.guid == track.guid }
+            if (index < 0) {
+                actionError = AppError.UnavailableTrack
+                startPending = false
+                return@launch
+            }
             val transition = runCatching { container.playbackController.playQueue(queue, index) }
                 .getOrElse { failure ->
                     actionError = AppError.Unknown(failure.message)
@@ -3317,23 +3319,27 @@ private fun TrackCollection(
             setError(AppError.CollectionChanged)
             return
         }
-        val queue = container.musicRepository.prepareQueue(window.items)
-        val queueIds = queue.map { it.track.guid.value }
-        val segmentIds = window.segments.flatMap(QueuePageSegment::mediaIds)
-        val queueIndex = queue.indexOfFirst { it.track.guid == target.guid }
-        if (queueIds != segmentIds || queueIndex < 0) {
-            setError(AppError.TranscodeUnavailable)
-            return
-        }
-        if (queue.isEmpty()) {
-            setError(AppError.TranscodeUnavailable)
-            return
-        }
         val sort = expectedSort ?: run {
             setError(AppError.CollectionChanged)
             return
         }
         actionScope.launch {
+            val queue = runCatching { container.musicRepository.prepareQueue(window.items) }
+                .getOrElse { failure ->
+                    setError((failure as? AppException)?.error ?: AppError.Unknown(failure.message))
+                    return@launch
+                }
+            val queueIds = queue.map { it.track.guid.value }
+            val segmentIds = window.segments.flatMap(QueuePageSegment::mediaIds)
+            val queueIndex = queue.indexOfFirst { it.track.guid == target.guid }
+            if (queueIds != segmentIds || queueIndex < 0) {
+                setError(AppError.TranscodeUnavailable)
+                return@launch
+            }
+            if (queue.isEmpty()) {
+                setError(AppError.TranscodeUnavailable)
+                return@launch
+            }
             val transition = runCatching {
                 container.playbackController.playQueue(
                     tracks = queue,
@@ -3740,6 +3746,7 @@ private fun DetailTrackColumnHeader() {
         Text("#", color = FnColors.Muted, fontSize = 12.sp, modifier = Modifier.width(54.dp))
         Text("歌曲", color = FnColors.Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
         Text("歌手", color = FnColors.Muted, fontSize = 12.sp, modifier = Modifier.width(220.dp))
+        Text("格式", color = FnColors.Muted, fontSize = 12.sp, textAlign = TextAlign.End, modifier = Modifier.width(72.dp))
         Text("时长", color = FnColors.Muted, fontSize = 12.sp, textAlign = TextAlign.End, modifier = Modifier.width(70.dp))
     }
 }
@@ -3753,6 +3760,7 @@ private fun DetailTrackRow(
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(5.dp)
+    val audioFormat = track.audioFormat?.takeIf(String::isNotBlank) ?: "—"
     Button(
         enabled = enabled,
         onClick = onClick,
@@ -3760,7 +3768,7 @@ private fun DetailTrackRow(
             .fillMaxWidth()
             .height(58.dp)
             .semantics {
-                contentDescription = "${index + 1}. ${track.title} ${track.artistName.orEmpty()}"
+                contentDescription = "${index + 1}. ${track.title} ${track.artistName.orEmpty()} $audioFormat"
             },
         shape = ButtonDefaults.shape(shape, shape, shape, shape, shape),
         scale = ButtonDefaults.scale(focusedScale = 1f),
@@ -3799,7 +3807,16 @@ private fun DetailTrackRow(
                 modifier = Modifier.width(220.dp),
             )
             Text(
-                if (track.isCue) "需兼容" else formatDuration(track.durationMs ?: 0),
+                audioFormat,
+                color = contentColor.copy(alpha = 0.72f),
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End,
+                modifier = Modifier.width(72.dp),
+            )
+            Text(
+                formatDuration(track.durationMs ?: 0),
                 color = contentColor.copy(alpha = 0.72f),
                 fontSize = 14.sp,
                 textAlign = TextAlign.End,
@@ -3878,7 +3895,7 @@ internal fun exactTrackQueueWindow(
 }
 
 private fun isTrackPlayable(track: Track): Boolean =
-    !track.isCue && (track.accessStatus == null || track.accessStatus == 0)
+    track.accessStatus == null || track.accessStatus == 0
 
 @Composable
 private fun PlaylistTile(
@@ -4577,7 +4594,7 @@ internal fun appErrorMessage(error: AppError): String = when (error) {
     AppError.HttpRedirect -> "NAS 返回了异常跳转"
     AppError.Empty -> "暂无内容"
     AppError.UnavailableTrack -> "歌曲不可访问"
-    AppError.TranscodeUnavailable -> "兼容播放参数尚未确认"
+    AppError.TranscodeUnavailable -> "转码暂不可用，请稍后重试"
     AppError.CollectionChanged -> "列表已更新，请返回后重新载入"
     else -> "加载失败，请重试"
 }

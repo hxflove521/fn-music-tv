@@ -1,7 +1,10 @@
 package com.fnmusic.tv.core.playback
 
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.MediaItem
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import java.io.File
@@ -41,6 +44,23 @@ class PlaybackServiceConfigurationTest {
         assertEquals("music-token=token; mode=relay", headers["Cookie"])
         assertEquals("encoded-code", headers["x-access-code"])
         assertEquals("app", headers["x-access-source"])
+    }
+
+    @Test
+    fun `direct playback also carries music token cookie for hls segments`() {
+        val headers = playbackRequestHeaders("token", null, relayMode = false)
+
+        assertEquals("token", headers["Authorization"])
+        assertEquals("music-token=token", headers["Cookie"])
+    }
+
+    @Test
+    fun `playback media source factory creates hls sources for transcoded streams`() {
+        val factory = DefaultMediaSourceFactory(createPlaybackHttpDataSourceFactory())
+
+        val source = factory.createMediaSource(MediaItem.fromUri("http://nas.local/music/api/v1/track/hls/t/preset.m3u8"))
+
+        assertEquals(HlsMediaSource::class.java, source.javaClass)
     }
 
     @Test

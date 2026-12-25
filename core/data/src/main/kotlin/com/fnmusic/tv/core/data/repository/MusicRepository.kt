@@ -6,6 +6,7 @@ import com.fnmusic.tv.core.data.api.AlbumDto
 import com.fnmusic.tv.core.data.api.ApiDecoder
 import com.fnmusic.tv.core.data.api.ArtistDto
 import com.fnmusic.tv.core.data.api.LyricListDto
+import com.fnmusic.tv.core.data.api.parseHlsPlaylist
 import com.fnmusic.tv.core.data.api.PlaylistDetailDto
 import com.fnmusic.tv.core.data.api.PlaylistDto
 import com.fnmusic.tv.core.data.api.SharedLibraryDto
@@ -47,6 +48,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -381,29 +383,65 @@ class MusicRepository internal constructor(
     suspend fun prepare(track: Track): PlaybackTrack {
         if (track.accessStatus != null && track.accessStatus != 0) throw AppException(AppError.UnavailableTrack)
         val refreshed = trackMetadata(track.guid.value)
-        if (refreshed.isCue) throw AppException(AppError.TranscodeUnavailable)
         val api = session.requireApi()
+        val streamUrl = if (refreshed.needsTranscode()) {
+            resolveHlsUrl(refreshed)
+        } else {
+            api.streamUrl(refreshed.guid.value).toString()
+        }
         return PlaybackTrack(
             refreshed,
-            api.streamUrl(refreshed.guid.value).toString(),
+            streamUrl,
             refreshed.coverId?.let { api.coverUrl(it, CoverVariant.Player.width).toString() },
         )
     }
 
-    fun prepareQueue(tracks: List<Track>): List<PlaybackTrack> {
+    suspend fun prepareQueue(tracks: List<Track>): List<PlaybackTrack> {
         val api = session.requireApi()
         return tracks.asSequence()
             .filter { it.accessStatus == null || it.accessStatus == 0 }
-            .filterNot(Track::isCue)
             .take(250)
-            .map { track ->
+            .toList()
+            .mapNotNull { track ->
+                val streamUrl = if (track.needsTranscode()) {
+                    try {
+                        resolveHlsUrl(track)
+                    } catch (cause: CancellationException) {
+                        throw cause
+                    } catch (_: Exception) {
+                        return@mapNotNull null
+                    }
+                } else {
+                    api.streamUrl(track.guid.value).toString()
+                }
                 PlaybackTrack(
                     track,
-                    api.streamUrl(track.guid.value).toString(),
+                    streamUrl,
                     track.coverId?.let { api.coverUrl(it, CoverVariant.Player.width).toString() },
                 )
             }
-            .toList()
+    }
+
+    private suspend fun resolveHlsUrl(track: Track): String = session.authenticated { api ->
+        val result = api.transcode(track.guid.value)
+        val rawUrl = result.url?.takeIf(String::isNotBlank)
+            ?: throw AppException(AppError.TranscodeUnavailable)
+        var playlistUrl = api.transcodeStreamUrl(rawUrl)
+        var variantHops = 0
+        val deadline = System.currentTimeMillis() + HLS_READY_TIMEOUT_MS
+        repeat(MAX_HLS_POLLS) {
+            val playlist = parseHlsPlaylist(api.hlsPlaylist(playlistUrl), playlistUrl)
+            val variant = playlist.variantUrl
+            if (variant != null) {
+                if (++variantHops > MAX_HLS_VARIANT_HOPS) throw AppException(AppError.TranscodeUnavailable)
+                playlistUrl = variant
+                return@repeat
+            }
+            if (playlist.isComplete && playlist.hasSegments) return@authenticated playlistUrl
+            if (System.currentTimeMillis() >= deadline) throw AppException(AppError.TranscodeUnavailable)
+            delay(HLS_POLL_INTERVAL_MS)
+        }
+        throw AppException(AppError.TranscodeUnavailable)
     }
 
     suspend fun lyrics(trackGuid: String): Pair<LyricDocument?, SyncedLyrics?> =
@@ -667,6 +705,10 @@ class MusicRepository internal constructor(
         const val PAGE_SIZE = 50
         const val FAVORITE_PAGE_SIZE = 50
         const val FAVORITE_SORT = "favoriteAt,desc"
+        const val HLS_READY_TIMEOUT_MS = 60_000L
+        const val HLS_POLL_INTERVAL_MS = 1_000L
+        const val MAX_HLS_VARIANT_HOPS = 3
+        const val MAX_HLS_POLLS = 90
 
         fun defaultOnlineLyricsMatcher(): suspend (LyricsMatchRequest) -> LyricsMatchResult {
             val client = okhttp3.OkHttpClient.Builder()

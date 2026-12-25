@@ -158,6 +158,15 @@ data class RoamNodeDto(val roamId: String, val track: TrackDto) {
 
 @Serializable data class PageListDto<T>(val list: List<T> = emptyList(), val total: Int = list.size)
 
+@Serializable data class TranscodeOutputDto(
+    val codec: String = "mp3",
+    val channel: Int = 2,
+    val bitrate: Int? = null,
+)
+
+@Serializable data class TranscodeRequestDto(val guid: String, val output: TranscodeOutputDto)
+@Serializable data class TranscodeQuitRequestDto(val guid: String)
+
 @Serializable
 data class TranscodeResultDto(
     val status: String? = null,

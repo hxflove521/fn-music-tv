@@ -638,6 +638,78 @@ class TrimMusicApiTest {
         assertTrue(server.requestCount in 2..8)
     }
 
+    @Test fun `transcode posts guid and mp3 output and resolves relative hls url`() = runBlocking {
+        server.enqueue(
+            MockResponse.Builder()
+                .body("""{"code":0,"data":{"status":"success","url":"/music/api/v1/track/hls/t/preset.m3u8"}}""")
+                .build(),
+        )
+        val api = api()
+
+        val result = api.transcode("track-1", bitrate = 192)
+
+        assertEquals("success", result.status)
+        assertEquals("/music/api/v1/track/hls/t/preset.m3u8", result.url)
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/music/api/v1/track/transcode", request.target)
+        val rawBody = request.body?.utf8().orEmpty()
+        // codec/channel 带默认值，默认 Json 会省略它们，服务端拿到空 output 会报 100001。
+        assertTrue(rawBody, rawBody.contains("\"codec\":\"mp3\""))
+        assertTrue(rawBody, rawBody.contains("\"channel\":2"))
+        assertTrue(
+            request.headers["authx"].orEmpty(),
+            request.headers["authx"].orEmpty().matches(Regex("nonce=\\d{6}&timestamp=\\d+&sign=[0-9a-f]{32}")),
+        )
+        val payload = ApiDecoder.json.decodeFromString<TranscodeRequestDto>(rawBody)
+        assertEquals("track-1", payload.guid)
+        assertEquals("mp3", payload.output.codec)
+        assertEquals(2, payload.output.channel)
+        assertEquals(192, payload.output.bitrate)
+        assertEquals(
+            server.url("/music/api/v1/track/hls/t/preset.m3u8").toString(),
+            api.transcodeStreamUrl(requireNotNull(result.url)),
+        )
+    }
+
+    @Test fun `transcode quit posts track guid`() = runBlocking {
+        server.enqueue(MockResponse.Builder().body("""{"code":0,"data":null}""").build())
+
+        api().transcodeQuit("track-1")
+
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/music/api/v1/track/transcode/quit", request.target)
+        assertEquals("track-1", ApiDecoder.json.decodeFromString<TranscodeQuitRequestDto>(request.body?.utf8().orEmpty()).guid)
+    }
+
+    @Test fun `transcode stream url respects reverse proxy prefix`() = runBlocking {
+        val origin = server.url("/")
+        val prefixed = TrimMusicApi(
+            initialServer = NormalizedServer(origin, origin.resolve("proxy/music/api/v1/")!!, useHttps = false),
+            client = TrimMusicApi.client(),
+            token = { "raw-user-token" },
+        )
+
+        assertEquals(
+            server.url("/proxy/music/api/v1/track/hls/t/preset.m3u8").toString(),
+            prefixed.transcodeStreamUrl("/music/api/v1/track/hls/t/preset.m3u8"),
+        )
+    }
+
+    @Test fun `hls playlist request carries auth headers`() = runBlocking {
+        val body = "#EXTM3U\n#EXTINF:10.0,\nsegment0.ts\n#EXT-X-ENDLIST\n"
+        server.enqueue(MockResponse.Builder().body(body).build())
+        val url = server.url("/music/api/v1/track/hls/t/preset.m3u8").toString()
+
+        assertEquals(body, api().hlsPlaylist(url))
+
+        val request = server.takeRequest()
+        assertEquals("GET", request.method)
+        assertEquals("raw-user-token", request.headers["Authorization"])
+        assertTrue(request.headers["authx"].orEmpty().startsWith("nonce="))
+    }
+
     private fun api(client: OkHttpClient = TrimMusicApi.client()): TrimMusicApi {
         val origin = server.url("/")
         return TrimMusicApi(
