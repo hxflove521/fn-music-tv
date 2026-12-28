@@ -17,6 +17,9 @@ enum class LyricsFontSize(val scale: Float) {
 
 enum class LyricsFontFamily { System, Sans, Serif, Custom }
 
+/** 播放器音频频谱样式；[Off] 表示关闭频谱显示。 */
+enum class AudioSpectrumStyle { Off, Bars, Mirror, Wave, Radial }
+
 enum class LyricsBackgroundKind { Image, Video }
 
 /**
@@ -52,6 +55,7 @@ data class AppPreferencesState(
     val lyricsBackgroundUrl: String? = null,
     val lyricsBackgroundKind: LyricsBackgroundKind = LyricsBackgroundKind.Image,
     val lyricsBackgroundPolicy: LyricsBackgroundPolicy = LyricsBackgroundPolicy.AlwaysBackground,
+    val spectrumStyle: AudioSpectrumStyle = AudioSpectrumStyle.Bars,
     val homeVisibility: HomeVisibility = HomeVisibility(),
 )
 
@@ -80,6 +84,10 @@ fun lyricsBackgroundPolicyFromStored(raw: String?): LyricsBackgroundPolicy =
 fun lyricsBackgroundKindFromStored(raw: String?): LyricsBackgroundKind =
     raw?.let { stored -> LyricsBackgroundKind.entries.firstOrNull { it.name == stored } }
         ?: LyricsBackgroundKind.Image
+
+fun audioSpectrumStyleFromStored(raw: String?): AudioSpectrumStyle =
+    raw?.let { stored -> AudioSpectrumStyle.entries.firstOrNull { it.name == stored } }
+        ?: AudioSpectrumStyle.Bars
 
 fun homeVisibilityFromStored(entriesRaw: String?, sectionsRaw: String?): HomeVisibility = HomeVisibility(
     entries = homeEntriesFromStored(entriesRaw),

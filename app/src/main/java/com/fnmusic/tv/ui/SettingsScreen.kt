@@ -59,6 +59,7 @@ import com.fnmusic.tv.BuildConfig
 import com.fnmusic.tv.R
 import com.fnmusic.tv.core.data.preferences.AppPreferences
 import com.fnmusic.tv.core.model.PlayerStyle
+import com.fnmusic.tv.core.model.preferences.AudioSpectrumStyle
 import com.fnmusic.tv.core.model.preferences.CacheBudget
 import com.fnmusic.tv.core.model.preferences.CacheUsage
 import com.fnmusic.tv.core.model.preferences.LyricsBackgroundKind
@@ -84,6 +85,11 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
     val updateState by container.updateController.state.collectAsStateWithLifecycle()
     val scope = LocalLibraryRetainedState.current.scope
     val styleFocuses = remember { List(PlayerStyle.entries.size) { FocusRequester() } }
+    val spectrumToggleFocus = remember { FocusRequester() }
+    val spectrumStyleFocuses = remember { List(AudioSpectrumStyle.entries.size - 1) { FocusRequester() } }
+    var lastSpectrumStyle by remember { mutableStateOf(
+        preferences.spectrumStyle.takeUnless { it == AudioSpectrumStyle.Off } ?: AudioSpectrumStyle.Bars,
+    ) }
     val onlineLyricsFocus = remember { FocusRequester() }
     val lyricsSizeFocuses = remember { List(LyricsFontSize.entries.size) { FocusRequester() } }
     val lyricsFamilyFocuses = remember { List(LyricsFontFamily.entries.size) { FocusRequester() } }
@@ -155,18 +161,16 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                 .padding(horizontal = 40.dp, vertical = 28.dp),
         ) {
             Text("设置", fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
-            Text("播放与歌词", fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(4.dp))
+            Text("播放、歌词外观与系统偏好", color = FnColors.Muted, fontSize = 13.sp, lineHeight = 16.sp)
+            Spacer(Modifier.height(18.dp))
 
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .background(SettingsPanel, RoundedCornerShape(9.dp))
-                    .border(0.75.dp, SettingsBorderColor, RoundedCornerShape(9.dp))
-                    .padding(horizontal = 22.dp),
-            ) {
-                SettingsRow(label = "播放界面", height = 65.dp) {
+            SettingsSection("播放", "界面布局与实时音频频谱") {
+                SettingsRow(
+                    label = "播放界面",
+                    hint = "选择歌曲详情页的整体布局",
+                    height = 68.dp,
+                ) {
                     PlayerStyle.entries.forEachIndexed { index, style ->
                         SettingsChoiceButton(
                             label = playerStyleLabel(style),
@@ -177,7 +181,7 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                                 .focusProperties {
                                     left = styleFocuses.getOrNull(index - 1) ?: FocusRequester.Cancel
                                     right = styleFocuses.getOrNull(index + 1) ?: FocusRequester.Cancel
-                                    down = lyricsSizeFocuses.first()
+                                    down = spectrumToggleFocus
                                 }
                                 .focusRequester(styleFocuses[index])
                                 .semantics { contentDescription = "播放界面：${playerStyleLabel(style)}" },
@@ -185,7 +189,72 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                     }
                 }
                 SettingsDivider()
-                SettingsRow(label = "全屏歌词字号", height = 65.dp) {
+                SettingsRow(
+                    label = "音频频谱",
+                    hint = "随音乐实时跳动；播放页样式菜单中也可快捷切换",
+                    height = 68.dp,
+                ) {
+                    val spectrumEnabled = preferences.spectrumStyle != AudioSpectrumStyle.Off
+                    SettingsChoiceButton(
+                        label = if (spectrumEnabled) "已开启" else "已关闭",
+                        selected = spectrumEnabled,
+                        onClick = {
+                            container.appPreferences.setSpectrumStyle(
+                                if (spectrumEnabled) AudioSpectrumStyle.Off else lastSpectrumStyle,
+                            )
+                        },
+                        modifier = Modifier
+                            .width(88.dp)
+                            .focusProperties {
+                                up = styleFocuses.first()
+                                down = if (spectrumEnabled) spectrumStyleFocuses.first() else lyricsSizeFocuses.first()
+                                left = FocusRequester.Cancel
+                                right = if (spectrumEnabled) spectrumStyleFocuses.first() else FocusRequester.Cancel
+                            }
+                            .focusRequester(spectrumToggleFocus)
+                            .semantics {
+                                contentDescription = if (spectrumEnabled) "关闭音频频谱" else "开启音频频谱"
+                            },
+                    )
+                    AudioSpectrumStyle.entries.filter { it != AudioSpectrumStyle.Off }
+                        .forEachIndexed { index, style ->
+                            SettingsChoiceButton(
+                                label = spectrumStyleLabel(style),
+                                selected = preferences.spectrumStyle == style,
+                                enabled = spectrumEnabled,
+                                onClick = {
+                                    lastSpectrumStyle = style
+                                    container.appPreferences.setSpectrumStyle(style)
+                                },
+                                modifier = Modifier
+                                    .width(96.dp)
+                                    .focusProperties {
+                                        up = spectrumToggleFocus
+                                        down = lyricsSizeFocuses.first()
+                                        left = if (index == 0) {
+                                            spectrumToggleFocus
+                                        } else {
+                                            spectrumStyleFocuses[index - 1]
+                                        }
+                                        right = spectrumStyleFocuses.getOrNull(index + 1)
+                                            ?: FocusRequester.Cancel
+                                    }
+                                    .focusRequester(spectrumStyleFocuses[index])
+                                    .semantics {
+                                        contentDescription = "音频频谱样式：${spectrumStyleLabel(style)}"
+                                    },
+                            )
+                        }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+            SettingsSection("歌词与外观", "字号、字体与动态背景") {
+                SettingsRow(
+                    label = "全屏歌词字号",
+                    hint = "全屏歌词页正文大小",
+                    height = 68.dp,
+                ) {
                     LyricsFontSize.entries.forEachIndexed { index, size ->
                         SettingsChoiceButton(
                             label = lyricsFontSizeLabel(size),
@@ -194,7 +263,11 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                             modifier = Modifier
                                 .width(72.dp)
                                 .focusProperties {
-                                    up = styleFocuses.first()
+                                    up = if (preferences.spectrumStyle == AudioSpectrumStyle.Off) {
+                                        spectrumToggleFocus
+                                    } else {
+                                        spectrumStyleFocuses.first()
+                                    }
                                     down = lyricsFamilyFocuses.first()
                                     left = lyricsSizeFocuses.getOrNull(index - 1) ?: FocusRequester.Cancel
                                     right = lyricsSizeFocuses.getOrNull(index + 1) ?: FocusRequester.Cancel
@@ -205,7 +278,11 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                     }
                 }
                 SettingsDivider()
-                SettingsRow(label = "全屏歌词字体", height = 104.dp) {
+                SettingsRow(
+                    label = "全屏歌词字体",
+                    hint = "系统、思源黑体、思源宋体或自定义字体",
+                    height = 104.dp,
+                ) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             LyricsFontFamily.entries.forEachIndexed { index, family ->
@@ -281,7 +358,11 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                     }
                 }
                 SettingsDivider()
-                SettingsRow(label = "动态背景", height = 150.dp) {
+                SettingsRow(
+                    label = "动态背景",
+                    hint = "本地上传或网络图片/视频，全屏歌词页生效",
+                    height = 150.dp,
+                ) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -407,7 +488,11 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                     }
                 }
                 SettingsDivider()
-                SettingsRow(label = "动态背景选源", height = 92.dp) {
+                SettingsRow(
+                    label = "动态背景选源",
+                    hint = "歌曲封面与动态背景如何取舍",
+                    height = 92.dp,
+                ) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             LyricsBackgroundPolicy.entries.forEachIndexed { index, policy ->
@@ -446,9 +531,13 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                     }
                 }
                 SettingsDivider()
-                SettingsRow(label = "歌词", height = 65.dp) {
+                SettingsRow(
+                    label = "在线歌词",
+                    hint = "本地没有歌词时自动联网匹配",
+                    height = 68.dp,
+                ) {
                     SettingsCheckbox(
-                        label = "在线歌词匹配",
+                        label = "在线匹配",
                         selected = preferences.onlineLyricsMatchingEnabled,
                         onClick = {
                             container.appPreferences.setOnlineLyricsMatchingEnabled(
@@ -465,17 +554,15 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                             .focusRequester(onlineLyricsFocus),
                     )
                 }
-                SettingsDivider()
-                Row(
-                    Modifier.fillMaxWidth().height(80.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+            }
+
+            Spacer(Modifier.height(14.dp))
+            SettingsSection("缓存与维护", "缓存空间、扫码配置与软件更新") {
+                SettingsRow(
+                    label = "图片磁盘缓存上限",
+                    hint = "超出上限时自动清理最旧的图片缓存",
+                    height = 92.dp,
                 ) {
-                    Text(
-                        "图片磁盘缓存上限",
-                        color = FnColors.Muted,
-                        fontSize = 12.sp,
-                        modifier = Modifier.width(144.dp),
-                    )
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             CacheBudget.entries.forEachIndexed { index, budget ->
@@ -531,15 +618,11 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                     )
                 }
                 SettingsDivider()
-                SettingsRow(label = "最近在听", height = 88.dp) {
-                    Text(
-                        "首页第一张卡展示当前歌曲；清除会停止播放并清掉续播进度，" +
-                            "卡片回落到无当前播放的形态",
-                        modifier = Modifier.width(430.dp),
-                        color = FnColors.Muted,
-                        fontSize = 10.sp,
-                        lineHeight = 13.sp,
-                    )
+                SettingsRow(
+                    label = "最近在听",
+                    hint = "首页第一张卡展示当前歌曲；清除将停播并清掉续播进度",
+                    height = 68.dp,
+                ) {
                     Spacer(Modifier.weight(1f))
                     SettingsActionButton(
                         label = "清除最近在听",
@@ -561,80 +644,62 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                     )
                 }
                 SettingsDivider()
-                SettingsRow(label = "扫码配对端口", height = 100.dp) {
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        TvTextField(
-                            value = pairingPortInput,
-                            onValueChange = { input ->
-                                val digits = input.filter { it.isDigit() }.take(5)
-                                pairingPortInput = digits
-                                digits.toIntOrNull()?.let { container.appPreferences.setPairingPort(it) }
-                            },
-                            label = "端口",
-                            modifier = Modifier.width(150.dp),
-                            upFocus = recentListeningClearFocus,
-                            downFocus = scanConfigFocus,
-                            inputModifier = Modifier.focusRequester(pairingPortFocus).focusProperties {
-                                up = recentListeningClearFocus
-                                down = scanConfigFocus
-                                left = FocusRequester.Cancel
-                                right = FocusRequester.Cancel
-                            },
-                        )
-                        Text(
-                            "手机扫码登录使用的临时端口，默认 ${AppPreferences.DEFAULT_PAIRING_PORT}，" +
-                                "范围 1024-65535；修改后需重新扫码",
-                            modifier = Modifier.width(360.dp),
-                            color = FnColors.Muted,
-                            fontSize = 10.sp,
-                            lineHeight = 12.sp,
-                        )
-                    }
+                SettingsRow(
+                    label = "扫码配对端口",
+                    hint = "扫码登录的临时端口，默认 ${AppPreferences.DEFAULT_PAIRING_PORT}（1024-65535），改后需重新扫码",
+                    height = 68.dp,
+                ) {
+                    TvTextField(
+                        value = pairingPortInput,
+                        onValueChange = { input ->
+                            val digits = input.filter { it.isDigit() }.take(5)
+                            pairingPortInput = digits
+                            digits.toIntOrNull()?.let { container.appPreferences.setPairingPort(it) }
+                        },
+                        label = "端口",
+                        modifier = Modifier.width(150.dp),
+                        upFocus = recentListeningClearFocus,
+                        downFocus = scanConfigFocus,
+                        inputModifier = Modifier.focusRequester(pairingPortFocus).focusProperties {
+                            up = recentListeningClearFocus
+                            down = scanConfigFocus
+                            left = FocusRequester.Cancel
+                            right = FocusRequester.Cancel
+                        },
+                    )
                 }
                 SettingsDivider()
-                SettingsRow(label = "扫码配置", height = 100.dp) {
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        SettingsActionButton(
-                            label = "显示配置二维码",
-                            onClick = { scanConfigVisible = true },
-                            modifier = Modifier
-                                .width(150.dp)
-                                .focusProperties {
-                                    up = pairingPortFocus
-                                    down = if (container.updateController.enabled) {
-                                        updateFocus
-                                    } else {
-                                        FocusRequester.Cancel
-                                    }
-                                    left = FocusRequester.Cancel
-                                    right = FocusRequester.Cancel
+                SettingsRow(
+                    label = "扫码配置",
+                    hint = "手机扫码调整外观并上传字体、图片或视频；保存后立即生效，链接 5 分钟内有效",
+                    height = 68.dp,
+                ) {
+                    SettingsActionButton(
+                        label = "显示配置二维码",
+                        onClick = { scanConfigVisible = true },
+                        modifier = Modifier
+                            .width(150.dp)
+                            .focusProperties {
+                                up = pairingPortFocus
+                                down = if (container.updateController.enabled) {
+                                    updateFocus
+                                } else {
+                                    FocusRequester.Cancel
                                 }
-                                .focusRequester(scanConfigFocus),
-                        )
-                        Text(
-                            "手机扫码可调整播放样式、歌词字号/字体与背景图，并上传字体、图片或视频文件；" +
-                                "保存后电视端立即生效，链接 5 分钟内有效",
-                            modifier = Modifier.width(360.dp),
-                            color = FnColors.Muted,
-                            fontSize = 10.sp,
-                            lineHeight = 12.sp,
-                        )
-                    }
+                                left = FocusRequester.Cancel
+                                right = FocusRequester.Cancel
+                            }
+                            .focusRequester(scanConfigFocus),
+                    )
                 }
             }
 
             Spacer(Modifier.height(14.dp))
-            Text("关于", fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(10.dp))
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .height(114.dp)
-                    .background(SettingsPanel, RoundedCornerShape(9.dp))
-                    .border(0.75.dp, SettingsBorderColor, RoundedCornerShape(9.dp))
-                    .padding(horizontal = 22.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            SettingsSection("关于", "版本信息与软件更新") {
+                Row(
+                    Modifier.fillMaxWidth().height(114.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                 Row(
                     Modifier.width(238.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -708,6 +773,7 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                         )
                     }
                 }
+                }
             }
         }
     }
@@ -721,16 +787,70 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
 }
 
 @Composable
+private fun SettingsSection(
+    title: String,
+    subtitle: String,
+    content: @Composable () -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(SettingsPanel, RoundedCornerShape(12.dp))
+            .border(0.75.dp, SettingsBorderColor, RoundedCornerShape(12.dp))
+            .padding(horizontal = 22.dp, vertical = 8.dp),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(Modifier.width(3.dp).height(16.dp).background(FnColors.Coral, RoundedCornerShape(2.dp)))
+                Text(title, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
+            }
+            Text(subtitle, color = FnColors.Muted, fontSize = 11.sp, lineHeight = 14.sp)
+        }
+        SettingsDivider()
+        content()
+    }
+}
+
+@Composable
 private fun SettingsRow(
     label: String,
+    hint: String? = null,
     height: androidx.compose.ui.unit.Dp,
     content: @Composable () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = height).padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().heightIn(min = height).padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, color = FnColors.Muted, fontSize = 12.sp, modifier = Modifier.width(144.dp))
+        Column(
+            Modifier.width(164.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text(
+                label,
+                color = FnColors.Text,
+                fontSize = 13.sp,
+                lineHeight = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            if (hint != null) {
+                Text(
+                    hint,
+                    color = FnColors.Muted,
+                    fontSize = 10.sp,
+                    lineHeight = 13.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Spacer(Modifier.width(12.dp))
         Row(
             Modifier.weight(1f),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -773,11 +893,13 @@ private fun SettingsChoiceButton(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val shape = RoundedCornerShape(18.dp)
     Button(
         onClick = onClick,
-        modifier = modifier.height(34.dp),
+        enabled = enabled,
+        modifier = modifier.height(36.dp),
         shape = ButtonDefaults.shape(shape, shape, shape, shape, shape),
         scale = ButtonDefaults.scale(focusedScale = 1.025f),
         colors = ButtonDefaults.colors(
@@ -787,6 +909,8 @@ private fun SettingsChoiceButton(
             focusedContentColor = FnColors.Text,
             pressedContainerColor = FnColors.FocusFill,
             pressedContentColor = FnColors.Text,
+            disabledContainerColor = Color(0xFF202427),
+            disabledContentColor = FnColors.Muted.copy(alpha = 0.55f),
         ),
         border = ButtonDefaults.border(
             border = Border(

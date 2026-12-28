@@ -1,0 +1,79 @@
+package com.fnmusic.tv.core.playback
+
+import androidx.media3.common.C
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.BaseAudioProcessor
+import androidx.media3.common.util.UnstableApi
+import java.nio.ByteBuffer
+
+/**
+ * 透传式音频处理器：不修改任何 PCM 数据，只在数据经过音频输出管线时采样并计算频谱。
+ * 相比系统 Visualizer，无需录音权限，对本地文件与 HLS 转码流都有效。
+ */
+@androidx.annotation.OptIn(UnstableApi::class)
+internal class SpectrumAudioProcessor(
+    private val analyzer: SpectrumAnalyzer = SpectrumAnalyzer(),
+    private val clockNanos: () -> Long = System::nanoTime,
+) : BaseAudioProcessor() {
+    private val window = FloatArray(WINDOW_SIZE)
+    private var windowPosition = 0
+    private var lastPublishNanos = 0L
+
+    override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat =
+        when (inputAudioFormat.encoding) {
+            C.ENCODING_PCM_16BIT,
+            C.ENCODING_PCM_FLOAT,
+            -> inputAudioFormat
+            else -> AudioProcessor.AudioFormat.NOT_SET
+        }
+
+    override fun queueInput(inputBuffer: ByteBuffer) {
+        val format = inputAudioFormat
+        val channels = format.channelCount
+        val bytesPerSample = when (format.encoding) {
+            C.ENCODING_PCM_16BIT -> 2
+            C.ENCODING_PCM_FLOAT -> 4
+            else -> return
+        }
+        if (channels <= 0) return
+        val source = inputBuffer.duplicate()
+        val frameBytes = bytesPerSample * channels
+        val frames = source.remaining() / frameBytes
+        for (frame in 0 until frames) {
+            var mono = 0f
+            repeat(channels) { _ ->
+                mono += when (format.encoding) {
+                    C.ENCODING_PCM_16BIT -> source.short / 32768f
+                    else -> source.float
+                }
+            }
+            window[windowPosition++] = mono / channels
+            if (windowPosition == window.size) {
+                windowPosition = 0
+                val now = clockNanos()
+                if (now - lastPublishNanos >= PUBLISH_INTERVAL_NANOS) {
+                    lastPublishNanos = now
+                    AudioSpectrumSource.publish(analyzer.analyze(window, format.sampleRate))
+                }
+            }
+        }
+    }
+
+    override fun onQueueEndOfStream() = clearWindow()
+
+    override fun onFlush(metadata: AudioProcessor.StreamMetadata) = clearWindow()
+
+    override fun onReset() = clearWindow()
+
+    private fun clearWindow() {
+        windowPosition = 0
+        window.fill(0f)
+        analyzer.reset()
+        AudioSpectrumSource.clear()
+    }
+
+    private companion object {
+        const val WINDOW_SIZE = 512
+        const val PUBLISH_INTERVAL_NANOS = 28_000_000L
+    }
+}

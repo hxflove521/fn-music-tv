@@ -4,6 +4,7 @@ import android.content.Context
 import com.fnmusic.tv.core.data.local.LocalStore
 import com.fnmusic.tv.core.model.PlayerStyle
 import com.fnmusic.tv.core.model.preferences.AppPreferencesState
+import com.fnmusic.tv.core.model.preferences.AudioSpectrumStyle
 import com.fnmusic.tv.core.model.preferences.CacheBudget
 import com.fnmusic.tv.core.model.preferences.HomeEntry
 import com.fnmusic.tv.core.model.preferences.HomeSection
@@ -12,6 +13,7 @@ import com.fnmusic.tv.core.model.preferences.LyricsBackgroundKind
 import com.fnmusic.tv.core.model.preferences.LyricsBackgroundPolicy
 import com.fnmusic.tv.core.model.preferences.LyricsFontFamily
 import com.fnmusic.tv.core.model.preferences.LyricsFontSize
+import com.fnmusic.tv.core.model.preferences.audioSpectrumStyleFromStored
 import com.fnmusic.tv.core.model.preferences.homeEntriesFromStored
 import com.fnmusic.tv.core.model.preferences.homeSectionsFromStored
 import com.fnmusic.tv.core.model.preferences.homeVisibilityFromStored
@@ -97,6 +99,11 @@ class AppPreferences(context: Context, private val localStore: LocalStore) {
     fun setLyricsBackgroundPolicy(policy: LyricsBackgroundPolicy) {
         store.edit().putString(LYRICS_BACKGROUND_POLICY, policy.name).apply()
         _state.value = _state.value.copy(lyricsBackgroundPolicy = policy)
+    }
+
+    fun setSpectrumStyle(style: AudioSpectrumStyle) {
+        store.edit().putString(AUDIO_SPECTRUM_STYLE, style.name).apply()
+        _state.value = _state.value.copy(spectrumStyle = style)
     }
 
     /**
@@ -230,6 +237,7 @@ class AppPreferences(context: Context, private val localStore: LocalStore) {
             lyricsBackgroundPolicy = lyricsBackgroundPolicyFromStored(
                 store.getString(LYRICS_BACKGROUND_POLICY, null),
             ),
+            spectrumStyle = audioSpectrumStyleFromStored(store.getString(AUDIO_SPECTRUM_STYLE, null)),
             homeVisibility = homeVisibility,
         )
     }
@@ -251,6 +259,7 @@ class AppPreferences(context: Context, private val localStore: LocalStore) {
         private const val LYRICS_BACKGROUND_URL = "lyrics_background_url"
         private const val LYRICS_BACKGROUND_KIND = "lyrics_background_kind"
         private const val LYRICS_BACKGROUND_POLICY = "lyrics_background_policy"
+        private const val AUDIO_SPECTRUM_STYLE = "audio_spectrum_style"
         private const val LEGACY_LYRICS_VIDEO_URI = "lyrics_video_uri"
         private const val LEGACY_LYRICS_VIDEO_URL = "lyrics_video_url"
         private const val HOME_ENTRIES = "home_visible_entries"

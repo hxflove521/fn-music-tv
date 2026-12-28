@@ -15,63 +15,63 @@ internal val SCAN_CONFIG_PAGE_HTML: String = """
     :root{color-scheme:dark}
     *{box-sizing:border-box}
     body{margin:0;min-height:100vh;background:#0f1312;color:#eef2f0;font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;padding:22px 18px 40px}
-    .card{max-width:460px;margin:0 auto}
-    h1{font-size:21px;margin:0 0 4px}
-    .sub{color:#8b9794;font-size:13px;margin:0 0 14px}
-    h2{font-size:15px;margin:22px 0 8px;color:#eef2f0}
-    .status{margin:0 0 6px;font-size:13px;min-height:18px;color:#e0a53a}
-    .status.ok{color:#4fbf9f}
+    .card{max-width:480px;margin:0 auto}
+    h1{font-size:22px;margin:0 0 4px}
+    .sub{color:#98a5a1;font-size:13px;margin:0 0 14px}
+    .status{margin:0 0 14px;padding:10px 14px;border-radius:12px;background:#171d1c;border:1px solid #2a3331;font-size:13px;min-height:18px;color:#e0a53a}
+    .status.ok{color:#4fbf9f;border-color:#2f554b}
     .status.warn{color:#e0a53a}
+    .group{background:#161c1b;border:1px solid #2a3331;border-radius:14px;padding:14px 16px 16px;margin:12px 0}
+    h2{font-size:15px;margin:0 0 10px;color:#eef2f0;display:flex;align-items:center;gap:8px}
+    h2::before{content:"";width:3px;height:15px;border-radius:2px;background:#e2725b;flex:0 0 auto}
+    .label{font-size:13px;color:#dfe7e4;margin:14px 0 7px;font-weight:600}
+    .label:first-of-type{margin-top:4px}
     .seg{display:flex;flex-wrap:wrap;gap:8px}
-    .seg button{flex:0 0 auto;min-width:72px;height:38px;padding:0 14px;border-radius:19px;border:1px solid #2f3836;background:#171d1c;color:#cfd8d5;font-size:14px}
-    .seg button.on{border-color:#e2725b;background:#3a2723;color:#ffffff}
+    .seg button{flex:0 0 auto;min-width:72px;height:38px;padding:0 14px;border-radius:19px;border:1px solid #333e3b;background:#1c2422;color:#d2dbd8;font-size:14px}
+    .seg button.on{border-color:#e2725b;background:#3a2723;color:#ffffff;font-weight:600}
     .sortlist{display:flex;flex-direction:column;gap:6px}
-    .sortrow{display:flex;align-items:center;gap:6px;padding:5px 6px;border-radius:10px;border:1px solid #2f3836;background:#171d1c}
+    .sortrow{display:flex;align-items:center;gap:6px;padding:5px 6px;border-radius:10px;border:1px solid #333e3b;background:#1c2422}
     .sortrow.on{border-color:#4fbf9f}
-    .sortrow.off{opacity:.55}
-    .sortrow .toggle{flex:1;text-align:left;height:34px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:#cfd8d5;font-size:14px}
+    .sortrow.off{opacity:.6}
+    .sortrow .toggle{flex:1;text-align:left;height:34px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:#d2dbd8;font-size:14px}
     .sortrow.on .toggle{color:#ffffff;font-weight:600}
     .sortrow .toggle::before{content:"○ ";color:#8b9794}
     .sortrow.on .toggle::before{content:"● ";color:#4fbf9f}
-    .sortrow .move{width:34px;height:34px;border-radius:8px;border:1px solid #2f3836;background:#22292a;color:#cfd8d5;font-size:14px}
+    .sortrow .move{width:34px;height:34px;border-radius:8px;border:1px solid #333e3b;background:#252e2f;color:#d2dbd8;font-size:14px}
     .sortrow .move:disabled{opacity:.3}
-    .hint{font-size:12px;color:#6d7876;margin:8px 0 0;line-height:1.6}
-    .file{display:block;margin:12px 0 0;font-size:13px;color:#8b9794}
-    input[type=file]{display:block;width:100%;margin-top:6px;padding:10px;border-radius:10px;border:1px dashed #2f3836;background:#141918;color:#cfd8d5;font-size:13px}
-    .field{display:block;font-size:13px;color:#8b9794;margin:12px 0 0}
-    input[type=url]{width:100%;height:44px;margin-top:6px;padding:0 12px;border-radius:10px;border:1px solid #2f3836;background:#171d1c;color:#eef2f0;font-size:15px;outline:none;appearance:none}
+    .hint{font-size:12px;color:#9aa7a3;margin:7px 0 0;line-height:1.6}
+    .file{display:block;margin:12px 0 0;font-size:13px;color:#aab6b2}
+    input[type=file]{display:block;width:100%;margin-top:6px;padding:10px;border-radius:10px;border:1px dashed #394541;background:#141918;color:#cfd8d5;font-size:13px}
+    .field{display:block;font-size:13px;color:#aab6b2;margin:12px 0 0}
+    input[type=url]{width:100%;height:44px;margin-top:6px;padding:0 12px;border-radius:10px;border:1px solid #333e3b;background:#1c2422;color:#eef2f0;font-size:15px;outline:none;appearance:none}
     input[type=url]:focus{border-color:#e2725b}
     .row{display:flex;gap:8px;margin-top:10px}
     .row button{flex:1;height:42px;border-radius:21px;border:0;font-size:14px;font-weight:600;background:#e2725b;color:#ffffff}
-    .row button.ghost{background:#22292a;color:#cfd8d5;border:1px solid #2f3836}
-    button.primary{display:block;width:100%;height:48px;margin-top:28px;border:0;border-radius:24px;background:#4fbf9f;color:#0f1312;font-size:16px;font-weight:700}
+    .row button.ghost{background:#252e2f;color:#d2dbd8;border:1px solid #333e3b}
+    button.primary{display:block;width:100%;height:48px;margin-top:18px;border:0;border-radius:24px;background:#4fbf9f;color:#0f1312;font-size:16px;font-weight:700}
     button:disabled{opacity:.5}
     </style>
     </head>
     <body>
     <div class="card">
     <h1>飞牛音乐</h1>
-    <p class="sub">在手机上调整播放样式与歌词外观，保存后电视端立即生效。</p>
+    <p class="sub">在手机上调整播放外观与音频频谱，保存后电视端立即生效。</p>
     <p class="status" id="status">正在连接电视…</p>
 
-    <h2>播放样式</h2>
+    <div class="group">
+    <h2>播放与频谱</h2>
+    <p class="label">播放界面</p>
     <div class="seg" id="styles"></div>
+    <p class="label">音频频谱</p>
+    <div class="seg" id="spectra"></div>
+    <p class="hint">频谱随当前播放音乐实时变化，选「关闭」即可隐藏。</p>
+    </div>
 
-    <h2>动态背景选源</h2>
-    <div class="seg" id="policies"></div>
-    <p class="hint">“随机”在每次进入全屏歌词或切歌时，于封面与动态背景之间随机二选一。</p>
-
-    <h2>首页显示</h2>
-    <p class="hint">点击名称显示或隐藏，用 ↑ ↓ 调整顺序；内容栏目至少保留一个。</p>
-    <p class="hint">入口卡片</p>
-    <div class="sortlist" id="homeEntries"></div>
-    <p class="hint">内容栏目</p>
-    <div class="sortlist" id="homeSections"></div>
-
-    <h2>全屏歌词字号</h2>
+    <div class="group">
+    <h2>歌词外观</h2>
+    <p class="label">全屏歌词字号</p>
     <div class="seg" id="sizes"></div>
-
-    <h2>全屏歌词字体</h2>
+    <p class="label">全屏歌词字体</p>
     <div class="seg" id="families"></div>
     <p class="hint" id="fontStatus">未上传自定义字体</p>
     <label class="file">选择本地字体文件（.ttf / .otf，最大 12 MB）
@@ -81,8 +81,13 @@ internal val SCAN_CONFIG_PAGE_HTML: String = """
     <button id="fontUpload" class="ghost">上传并启用</button>
     <button id="fontClear" class="ghost">清除自定义字体</button>
     </div>
+    </div>
 
+    <div class="group">
     <h2>动态背景</h2>
+    <p class="label">背景选源</p>
+    <div class="seg" id="policies"></div>
+    <p class="hint">“随机”在每次进入全屏歌词或切歌时，于封面与动态背景之间随机二选一。</p>
     <label class="field">背景地址
     <input id="bgUrl" type="url" inputmode="url" placeholder="https://example.com/bg.gif 或 bg.mp4">
     </label>
@@ -99,11 +104,24 @@ internal val SCAN_CONFIG_PAGE_HTML: String = """
     </div>
     <p class="hint" id="bgStatus">未设置动态背景</p>
     <p class="hint">图片与视频共用同一个背景位；地址按扩展名判断类型，上传按文件头判断。</p>
+    </div>
 
+    <div class="group">
+    <h2>首页显示</h2>
+    <p class="hint">点击名称显示或隐藏，用 ↑ ↓ 调整顺序；内容栏目至少保留一个。</p>
+    <p class="label">入口卡片</p>
+    <div class="sortlist" id="homeEntries"></div>
+    <p class="label">内容栏目</p>
+    <div class="sortlist" id="homeSections"></div>
+    </div>
+
+    <div class="group">
+    <h2>其他</h2>
     <div class="row">
     <button id="recentClear" class="ghost">清除最近在听</button>
     </div>
-    <p class="hint">首页第一张卡展示最近在听的歌曲；清除后会停止播放并清掉续播进度，卡片回落到无当前播放的形态。</p>
+    <p class="hint">首页第一张卡展示当前歌曲；清除后会停播并清掉续播进度，卡片回落到无当前播放的形态。</p>
+    </div>
 
     <button id="done" class="primary">完成并停止服务</button>
     <p class="hint">离开本页或关闭浏览器后电视端会立即停止服务；链接最长 5 分钟有效，且只对同一局域网开放。</p>
@@ -121,6 +139,7 @@ internal val SCAN_CONFIG_PAGE_HTML: String = """
       var state = null;
 
       var STYLES = [["Cover", "CD 转盘"], ["Poster", "大海报"], ["Lyrics", "全屏歌词"]];
+      var SPECTRA = [["Off", "关闭"], ["Bars", "律动柱"], ["Mirror", "镜像柱"], ["Wave", "流动波"], ["Radial", "环形光环"]];
       var SIZES = [["Small", "小"], ["Medium", "标准"], ["Large", "大"], ["ExtraLarge", "特大"]];
       var FAMILIES = [["System", "系统默认"], ["Sans", "思源黑体"], ["Serif", "思源宋体"], ["Custom", "自定义"]];
       var POLICIES = [["CoverFirst", "封面优先"], ["AlwaysBackground", "强制背景"], ["Random", "随机"]];
@@ -250,6 +269,7 @@ internal val SCAN_CONFIG_PAGE_HTML: String = """
       function renderSegments() {
         if (!state) return;
         renderSegment("styles", STYLES, state.playerStyle, function (value) { pick({ playerStyle: value }); });
+        renderSegment("spectra", SPECTRA, state.spectrumStyle, function (value) { pick({ spectrumStyle: value }); });
         renderSegment("sizes", SIZES, state.lyricsFontSize, function (value) { pick({ lyricsFontSize: value }); });
         renderSegment("families", FAMILIES, state.lyricsFontFamily, function (value) { pick({ lyricsFontFamily: value }); });
         renderSegment("policies", POLICIES, state.backgroundPolicy, function (value) { pick({ backgroundPolicy: value }); });

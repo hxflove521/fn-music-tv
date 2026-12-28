@@ -1,6 +1,7 @@
 package com.fnmusic.tv.core.data.scanconfig
 
 import com.fnmusic.tv.core.model.PlayerStyle
+import com.fnmusic.tv.core.model.preferences.AudioSpectrumStyle
 import com.fnmusic.tv.core.model.preferences.HomeEntry
 import com.fnmusic.tv.core.model.preferences.HomeSection
 import com.fnmusic.tv.core.model.preferences.LyricsBackgroundKind
@@ -55,6 +56,8 @@ class ScanConfigServerTest {
             assertTrue(body.contains("飞牛音乐"))
             assertTrue(body.contains("X-Config-Key"))
             assertTrue(body.contains("location.hash"))
+            assertTrue(body.contains("id=\"spectra\""))
+            assertTrue(body.contains("class=\"group\""))
         } finally {
             server.close()
         }
@@ -99,6 +102,7 @@ class ScanConfigServerTest {
                 backgroundUrl = "https://example.com/bg.gif",
                 backgroundKind = LyricsBackgroundKind.Video,
                 backgroundPolicy = LyricsBackgroundPolicy.CoverFirst,
+                spectrumStyle = AudioSpectrumStyle.Mirror,
             ),
         )
         val server = newServer(handler)
@@ -114,6 +118,7 @@ class ScanConfigServerTest {
             assertTrue(response.body.contains("\"backgroundUrl\":\"https://example.com/bg.gif\""))
             assertTrue(response.body.contains("\"backgroundKind\":\"Video\""))
             assertTrue(response.body.contains("\"backgroundPolicy\":\"CoverFirst\""))
+            assertTrue(response.body.contains("\"spectrumStyle\":\"Mirror\""))
             assertTrue(
                 response.body.contains(
                     "\"homeEntries\":[\"RecentListening\",\"Roam\",\"Favorites\",\"RecentPlayed\",\"Playlists\"]",
@@ -139,7 +144,7 @@ class ScanConfigServerTest {
             val response = request(
                 "${baseUrl(started.url)}/api/settings",
                 "POST",
-                """{"playerStyle":"Cover","lyricsFontSize":"ExtraLarge","lyricsFontFamily":"Custom","backgroundUrl":"https://example.com/a.mp4","backgroundKind":"Video","clearBackgroundImage":true,"backgroundPolicy":"Random"}""".toByteArray(),
+                """{"playerStyle":"Cover","lyricsFontSize":"ExtraLarge","lyricsFontFamily":"Custom","backgroundUrl":"https://example.com/a.mp4","backgroundKind":"Video","clearBackgroundImage":true,"backgroundPolicy":"Random","spectrumStyle":"Wave"}""".toByteArray(),
                 keyOf(started.url),
                 contentType = "application/json",
             )
@@ -152,6 +157,7 @@ class ScanConfigServerTest {
             assertEquals(LyricsBackgroundKind.Video, update.backgroundKind)
             assertTrue(update.clearBackgroundImage)
             assertEquals(LyricsBackgroundPolicy.Random, update.backgroundPolicy)
+            assertEquals(AudioSpectrumStyle.Wave, update.spectrumStyle)
         } finally {
             server.close()
         }

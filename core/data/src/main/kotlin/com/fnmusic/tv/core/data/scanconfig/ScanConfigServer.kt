@@ -3,6 +3,7 @@ package com.fnmusic.tv.core.data.scanconfig
 import com.fnmusic.tv.core.data.pairing.Base64Url
 import com.fnmusic.tv.core.data.pairing.defaultLanAddress
 import com.fnmusic.tv.core.model.PlayerStyle
+import com.fnmusic.tv.core.model.preferences.AudioSpectrumStyle
 import com.fnmusic.tv.core.model.preferences.HomeEntry
 import com.fnmusic.tv.core.model.preferences.HomeSection
 import com.fnmusic.tv.core.model.preferences.LyricsBackgroundKind
@@ -318,6 +319,7 @@ class ScanConfigServer(
         val sizeRaw = fields.optionalString("lyricsFontSize")
         val familyRaw = fields.optionalString("lyricsFontFamily")
         val policyRaw = fields.optionalString("backgroundPolicy")
+        val spectrumRaw = fields.optionalString("spectrumStyle")
         val kindRaw = fields.optionalString("backgroundKind")
         val entriesRaw = fields.optionalStringArray("homeEntries")
         val sectionsRaw = fields.optionalStringArray("homeSections")
@@ -338,6 +340,9 @@ class ScanConfigServer(
             },
             backgroundPolicy = policyRaw?.let { raw ->
                 LyricsBackgroundPolicy.entries.firstOrNull { it.name == raw } ?: throw InvalidPayload()
+            },
+            spectrumStyle = spectrumRaw?.let { raw ->
+                AudioSpectrumStyle.entries.firstOrNull { it.name == raw } ?: throw InvalidPayload()
             },
             backgroundUrl = backgroundUrl,
             backgroundKind = kindRaw?.let { raw ->
@@ -399,6 +404,7 @@ class ScanConfigServer(
         put("backgroundUrl", state.backgroundUrl)
         put("backgroundKind", state.backgroundKind.name)
         put("backgroundPolicy", state.backgroundPolicy.name)
+        put("spectrumStyle", state.spectrumStyle.name)
         put("homeEntries", buildJsonArray {
             state.homeEntries.forEach { add(JsonPrimitive(it.name)) }
         })

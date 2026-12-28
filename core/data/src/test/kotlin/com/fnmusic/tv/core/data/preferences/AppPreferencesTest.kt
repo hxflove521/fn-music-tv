@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.fnmusic.tv.core.data.local.AppDatabase
 import com.fnmusic.tv.core.data.local.LocalStore
 import com.fnmusic.tv.core.model.PlayerStyle
+import com.fnmusic.tv.core.model.preferences.AudioSpectrumStyle
 import com.fnmusic.tv.core.model.preferences.CacheBudget
 import com.fnmusic.tv.core.model.preferences.HomeEntry
 import com.fnmusic.tv.core.model.preferences.HomeSection
@@ -177,5 +178,18 @@ class AppPreferencesTest {
             listOf(HomeSection.MyPlaylists, HomeSection.RecentAddedAlbums),
             restarted.state.value.homeVisibility.sections,
         )
+    }
+
+    @Test fun `spectrum style defaults on and falls back on unknown stored value`() = runBlocking {
+        val preferences = AppPreferences(context, localStore)
+        preferences.bindNamespace("server:user")
+        assertEquals(AudioSpectrumStyle.Bars, preferences.state.value.spectrumStyle)
+
+        preferences.setSpectrumStyle(AudioSpectrumStyle.Radial)
+        assertEquals(AudioSpectrumStyle.Radial, AppPreferences(context, localStore).state.value.spectrumStyle)
+
+        context.getSharedPreferences("app_preferences", Context.MODE_PRIVATE)
+            .edit().putString("audio_spectrum_style", "Removed").commit()
+        assertEquals(AudioSpectrumStyle.Bars, AppPreferences(context, localStore).state.value.spectrumStyle)
     }
 }

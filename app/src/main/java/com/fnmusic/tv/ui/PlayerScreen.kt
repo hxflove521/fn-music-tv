@@ -111,6 +111,7 @@ import com.fnmusic.tv.core.model.playback.QueueKind
 import com.fnmusic.tv.core.model.playback.PlayMode
 import com.fnmusic.tv.core.model.playback.PlaybackQueueItem
 import com.fnmusic.tv.core.model.playback.NowPlayingIdentity
+import com.fnmusic.tv.core.model.preferences.AudioSpectrumStyle
 import com.fnmusic.tv.core.model.preferences.LyricsBackgroundKind
 import com.fnmusic.tv.core.model.preferences.LyricsBackgroundPolicy
 import com.fnmusic.tv.core.model.preferences.LyricsFontSize
@@ -302,6 +303,7 @@ internal fun ImmersivePlayer(
     )
     val artworkBitmap = artwork?.bitmap
     val ambienceColor = artwork?.ambienceColor ?: fallbackAmbienceColor()
+    val spectrumAccent = androidx.compose.ui.graphics.lerp(FnColors.Teal, ambienceColor, 0.35f)
     val posterPanelColor = artwork?.posterSurfaceColor ?: posterSurfaceColor(ambienceColor)
     val previousEnabled = playback.canPrevious && !playback.roamBusy
     val nextEnabled = playback.canNext && !playback.roamBusy
@@ -372,6 +374,8 @@ internal fun ImmersivePlayer(
         }
         PlayerMainContent(
             style = preferences.playerStyle,
+            spectrumStyle = preferences.spectrumStyle,
+            spectrumAccent = spectrumAccent,
             controlsVisible = controlsVisible,
             artworkBitmap = artworkBitmap,
             placeholderAccent = ambienceColor,
@@ -485,6 +489,7 @@ internal fun ImmersivePlayer(
         if (stylePickerVisible) {
             PlayerStylePicker(
                 current = preferences.playerStyle,
+                spectrumStyle = preferences.spectrumStyle,
                 focusRequesters = stylePickerFocuses,
                 onSelect = { selected ->
                     container.appPreferences.setPlayerStyle(selected)
@@ -495,6 +500,7 @@ internal fun ImmersivePlayer(
                         runCatching { styleFocus.requestFocus() }
                     }
                 },
+                onSelectSpectrum = container.appPreferences::setSpectrumStyle,
                 onInteraction = ::revealControls,
             )
         }
@@ -635,6 +641,8 @@ private class PlayerStage(
     val artist: String,
     val audioFormat: String,
     val isPlaying: Boolean,
+    val spectrumStyle: AudioSpectrumStyle,
+    val spectrumAccent: Color,
     val lyricIdentity: NowPlayingIdentity?,
     val syncedLyrics: SyncedLyrics?,
     val staticLyric: String?,
@@ -662,6 +670,8 @@ private class PlayerStage(
 @Composable
 private fun PlayerMainContent(
     style: PlayerStyle,
+    spectrumStyle: AudioSpectrumStyle,
+    spectrumAccent: Color,
     controlsVisible: Boolean,
     artworkBitmap: Bitmap?,
     placeholderAccent: Color,
@@ -741,6 +751,8 @@ private fun PlayerMainContent(
                     artist = artist,
                     audioFormat = audioFormat,
                     isPlaying = isPlaying,
+                    spectrumStyle = spectrumStyle,
+                    spectrumAccent = spectrumAccent,
                     lyricIdentity = lyricIdentity,
                     syncedLyrics = syncedLyrics,
                     playbackProgress = playbackProgress,
@@ -779,14 +791,32 @@ private fun PlayerMainContent(
                     Modifier.weight(0.49f).fillMaxHeight().padding(end = 14.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    val discSize = minOf(maxWidth, maxHeight).coerceAtMost(430.dp)
-                    DiscArtwork(artworkBitmap, placeholder, placeholderAccent, isPlaying, discSize)
+                    val discSize = minOf(maxWidth, (maxHeight - 72.dp).coerceAtLeast(160.dp)).coerceAtMost(430.dp)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        DiscArtwork(artworkBitmap, placeholder, placeholderAccent, isPlaying, discSize)
+                        if (spectrumStyle != AudioSpectrumStyle.Off) {
+                            Spacer(Modifier.height(14.dp))
+                            AudioSpectrumVisualizer(
+                                style = spectrumStyle,
+                                accent = spectrumAccent,
+                                playing = isPlaying,
+                                modifier = Modifier
+                                    .width(discSize)
+                                    .height(if (spectrumStyle == AudioSpectrumStyle.Radial) 72.dp else 44.dp),
+                            )
+                        }
+                    }
                 }
                 PlayerDetails(
                     title = title,
                     artist = artist,
                     audioFormat = audioFormat,
                     isPlaying = isPlaying,
+                    spectrumStyle = null,
+                    spectrumAccent = spectrumAccent,
                     lyricIdentity = lyricIdentity,
                     syncedLyrics = syncedLyrics,
                     playbackProgress = playbackProgress,
@@ -825,6 +855,8 @@ private fun PlayerMainContent(
                 artist = artist,
                 audioFormat = audioFormat,
                 isPlaying = isPlaying,
+                spectrumStyle = spectrumStyle,
+                spectrumAccent = spectrumAccent,
                 lyricIdentity = lyricIdentity,
                 syncedLyrics = syncedLyrics,
                 staticLyric = staticLyric,
@@ -932,7 +964,20 @@ private fun PlayerLyricsLayout(stage: PlayerStage) {
                     AudioFormatBadge(stage.audioFormat, poster = false)
                 }
             }
-            Spacer(Modifier.height(14.dp))
+            if (stage.spectrumStyle != AudioSpectrumStyle.Off) {
+                Spacer(Modifier.height(4.dp))
+                AudioSpectrumVisualizer(
+                    style = stage.spectrumStyle,
+                    accent = stage.spectrumAccent,
+                    playing = stage.isPlaying,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(if (stage.spectrumStyle == AudioSpectrumStyle.Radial) 56.dp else 32.dp),
+                )
+                Spacer(Modifier.height(6.dp))
+            } else {
+                Spacer(Modifier.height(14.dp))
+            }
             SmoothLyricProgress(
                 progress = stage.playbackProgress,
                 isPlaying = stage.isPlaying,
@@ -1048,6 +1093,8 @@ private fun PlayerDetails(
     artist: String,
     audioFormat: String,
     isPlaying: Boolean,
+    spectrumStyle: AudioSpectrumStyle?,
+    spectrumAccent: Color,
     lyricIdentity: NowPlayingIdentity?,
     syncedLyrics: SyncedLyrics?,
     playbackProgress: State<PlaybackProgressState>,
@@ -1096,7 +1143,18 @@ private fun PlayerDetails(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.height(if (poster) 44.dp else 34.dp))
+        if (spectrumStyle != null && spectrumStyle != AudioSpectrumStyle.Off) {
+            Spacer(Modifier.height(10.dp))
+            AudioSpectrumVisualizer(
+                style = spectrumStyle,
+                accent = spectrumAccent,
+                playing = isPlaying,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(if (spectrumStyle == AudioSpectrumStyle.Radial) 72.dp else 40.dp),
+            )
+        }
+        Spacer(Modifier.height(if (spectrumStyle != null && spectrumStyle != AudioSpectrumStyle.Off) 22.dp else if (poster) 44.dp else 34.dp))
         SmoothLyricProgress(
             progress = playbackProgress,
             isPlaying = isPlaying,
@@ -2194,11 +2252,15 @@ private fun PlayerSideActionIcon(glyph: PlayerSideActionGlyph) {
 @Composable
 private fun PlayerStylePicker(
     current: PlayerStyle,
+    spectrumStyle: AudioSpectrumStyle,
     focusRequesters: List<FocusRequester>,
     onSelect: (PlayerStyle) -> Unit,
+    onSelectSpectrum: (AudioSpectrumStyle) -> Unit,
     onInteraction: () -> Unit,
 ) {
     val styles = PlayerStyle.entries
+    val spectra = AudioSpectrumStyle.entries
+    val spectrumFocuses = remember { List(spectra.size) { FocusRequester() } }
     LaunchedEffect(current) {
         yield()
         val index = styles.indexOf(current).coerceAtLeast(0)
@@ -2226,7 +2288,7 @@ private fun PlayerStylePicker(
                         modifier = Modifier.width(88.dp).height(34.dp)
                             .focusProperties {
                                 up = FocusRequester.Cancel
-                                down = FocusRequester.Cancel
+                                down = spectrumFocuses.first()
                                 left = focusRequesters.getOrNull(index - 1) ?: FocusRequester.Cancel
                                 right = focusRequesters.getOrNull(index + 1) ?: FocusRequester.Cancel
                             }
@@ -2262,6 +2324,66 @@ private fun PlayerStylePicker(
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text(
                                 playerStyleLabel(style),
+                                fontSize = 11.sp,
+                                lineHeight = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(11.dp))
+            Text("音频频谱", color = FnColors.Muted, fontSize = 11.sp, lineHeight = 13.sp)
+            Spacer(Modifier.height(9.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                spectra.forEachIndexed { index, style ->
+                    val selected = style == spectrumStyle
+                    val shape = RoundedCornerShape(17.dp)
+                    Button(
+                        onClick = {
+                            onInteraction()
+                            onSelectSpectrum(style)
+                        },
+                        modifier = Modifier.width(76.dp).height(34.dp)
+                            .focusProperties {
+                                up = focusRequesters.first()
+                                down = FocusRequester.Cancel
+                                left = spectrumFocuses.getOrNull(index - 1) ?: FocusRequester.Cancel
+                                right = spectrumFocuses.getOrNull(index + 1) ?: FocusRequester.Cancel
+                            }
+                            .focusRequester(spectrumFocuses[index])
+                            .onFocusChanged { if (it.isFocused) onInteraction() }
+                            .semantics {
+                                contentDescription = spectrumStyleDescription(style)
+                                this.selected = selected
+                            },
+                        shape = ButtonDefaults.shape(shape, shape, shape, shape, shape),
+                        scale = ButtonDefaults.scale(focusedScale = 1.05f),
+                        colors = ButtonDefaults.colors(
+                            containerColor = if (selected) Color(0xFF4B3936) else Color(0xFF292D31),
+                            contentColor = FnColors.Text,
+                            focusedContainerColor = FnColors.Coral,
+                            focusedContentColor = FnColors.Background,
+                            pressedContainerColor = FnColors.Coral,
+                            pressedContentColor = FnColors.Background,
+                        ),
+                        border = ButtonDefaults.border(
+                            border = Border(
+                                BorderStroke(
+                                    if (selected) 1.5.dp else 0.5.dp,
+                                    if (selected) FnColors.Coral else Color(0xFF454B4D),
+                                ),
+                                shape = shape,
+                            ),
+                            focusedBorder = Border(BorderStroke(1.5.dp, FnColors.Coral), shape = shape),
+                            pressedBorder = Border(BorderStroke(1.5.dp, FnColors.Coral), shape = shape),
+                        ),
+                        contentPadding = PaddingValues(0.dp),
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(
+                                spectrumStyleLabel(style),
                                 fontSize = 11.sp,
                                 lineHeight = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
