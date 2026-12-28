@@ -4,6 +4,7 @@ import android.content.Context
 import com.fnmusic.tv.core.data.local.LocalStore
 import com.fnmusic.tv.core.model.PlayerStyle
 import com.fnmusic.tv.core.model.preferences.AppPreferencesState
+import com.fnmusic.tv.core.model.preferences.AudioSpectrumColorMode
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumStyle
 import com.fnmusic.tv.core.model.preferences.CacheBudget
 import com.fnmusic.tv.core.model.preferences.HomeEntry
@@ -13,7 +14,9 @@ import com.fnmusic.tv.core.model.preferences.LyricsBackgroundKind
 import com.fnmusic.tv.core.model.preferences.LyricsBackgroundPolicy
 import com.fnmusic.tv.core.model.preferences.LyricsFontFamily
 import com.fnmusic.tv.core.model.preferences.LyricsFontSize
+import com.fnmusic.tv.core.model.preferences.audioSpectrumColorModeFromStored
 import com.fnmusic.tv.core.model.preferences.audioSpectrumStyleFromStored
+import com.fnmusic.tv.core.model.preferences.spectrumOpacityFromStored
 import com.fnmusic.tv.core.model.preferences.homeEntriesFromStored
 import com.fnmusic.tv.core.model.preferences.homeSectionsFromStored
 import com.fnmusic.tv.core.model.preferences.homeVisibilityFromStored
@@ -23,6 +26,7 @@ import com.fnmusic.tv.core.model.preferences.lyricsBackgroundPolicyFromStored
 import com.fnmusic.tv.core.model.preferences.lyricsFontFamilyFromStored
 import com.fnmusic.tv.core.model.preferences.lyricsFontSizeFromStored
 import com.fnmusic.tv.core.model.preferences.playerStyleFromStored
+import com.fnmusic.tv.core.model.preferences.SPECTRUM_OPACITY_DEFAULT
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -104,6 +108,17 @@ class AppPreferences(context: Context, private val localStore: LocalStore) {
     fun setSpectrumStyle(style: AudioSpectrumStyle) {
         store.edit().putString(AUDIO_SPECTRUM_STYLE, style.name).apply()
         _state.value = _state.value.copy(spectrumStyle = style)
+    }
+
+    fun setSpectrumColorMode(mode: AudioSpectrumColorMode) {
+        store.edit().putString(AUDIO_SPECTRUM_COLOR_MODE, mode.name).apply()
+        _state.value = _state.value.copy(spectrumColorMode = mode)
+    }
+
+    fun setSpectrumOpacity(percent: Int) {
+        val clamped = spectrumOpacityFromStored(percent)
+        store.edit().putInt(AUDIO_SPECTRUM_OPACITY, clamped).apply()
+        _state.value = _state.value.copy(spectrumOpacity = clamped)
     }
 
     /**
@@ -238,6 +253,12 @@ class AppPreferences(context: Context, private val localStore: LocalStore) {
                 store.getString(LYRICS_BACKGROUND_POLICY, null),
             ),
             spectrumStyle = audioSpectrumStyleFromStored(store.getString(AUDIO_SPECTRUM_STYLE, null)),
+            spectrumColorMode = audioSpectrumColorModeFromStored(
+                store.getString(AUDIO_SPECTRUM_COLOR_MODE, null),
+            ),
+            spectrumOpacity = spectrumOpacityFromStored(
+                store.getInt(AUDIO_SPECTRUM_OPACITY, SPECTRUM_OPACITY_DEFAULT),
+            ),
             homeVisibility = homeVisibility,
         )
     }
@@ -260,6 +281,8 @@ class AppPreferences(context: Context, private val localStore: LocalStore) {
         private const val LYRICS_BACKGROUND_KIND = "lyrics_background_kind"
         private const val LYRICS_BACKGROUND_POLICY = "lyrics_background_policy"
         private const val AUDIO_SPECTRUM_STYLE = "audio_spectrum_style"
+        private const val AUDIO_SPECTRUM_COLOR_MODE = "audio_spectrum_color_mode"
+        private const val AUDIO_SPECTRUM_OPACITY = "audio_spectrum_opacity"
         private const val LEGACY_LYRICS_VIDEO_URI = "lyrics_video_uri"
         private const val LEGACY_LYRICS_VIDEO_URL = "lyrics_video_url"
         private const val HOME_ENTRIES = "home_visible_entries"

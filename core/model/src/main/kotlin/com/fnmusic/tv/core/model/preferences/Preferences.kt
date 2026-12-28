@@ -20,6 +20,13 @@ enum class LyricsFontFamily { System, Sans, Serif, Custom }
 /** 播放器音频频谱样式；[Off] 表示关闭频谱显示。 */
 enum class AudioSpectrumStyle { Off, Bars, Mirror, Wave, Radial }
 
+/** 频谱配色；[Theme] 跟随封面主题色，[Dynamic] 随频段与时间流动显示彩色。 */
+enum class AudioSpectrumColorMode { Theme, Dynamic }
+
+const val SPECTRUM_OPACITY_MIN = 20
+const val SPECTRUM_OPACITY_MAX = 100
+const val SPECTRUM_OPACITY_DEFAULT = 80
+
 enum class LyricsBackgroundKind { Image, Video }
 
 /**
@@ -56,6 +63,8 @@ data class AppPreferencesState(
     val lyricsBackgroundKind: LyricsBackgroundKind = LyricsBackgroundKind.Image,
     val lyricsBackgroundPolicy: LyricsBackgroundPolicy = LyricsBackgroundPolicy.AlwaysBackground,
     val spectrumStyle: AudioSpectrumStyle = AudioSpectrumStyle.Bars,
+    val spectrumColorMode: AudioSpectrumColorMode = AudioSpectrumColorMode.Dynamic,
+    val spectrumOpacity: Int = SPECTRUM_OPACITY_DEFAULT,
     val homeVisibility: HomeVisibility = HomeVisibility(),
 )
 
@@ -88,6 +97,13 @@ fun lyricsBackgroundKindFromStored(raw: String?): LyricsBackgroundKind =
 fun audioSpectrumStyleFromStored(raw: String?): AudioSpectrumStyle =
     raw?.let { stored -> AudioSpectrumStyle.entries.firstOrNull { it.name == stored } }
         ?: AudioSpectrumStyle.Bars
+
+fun audioSpectrumColorModeFromStored(raw: String?): AudioSpectrumColorMode =
+    raw?.let { stored -> AudioSpectrumColorMode.entries.firstOrNull { it.name == stored } }
+        ?: AudioSpectrumColorMode.Dynamic
+
+fun spectrumOpacityFromStored(raw: Int?): Int =
+    (raw ?: SPECTRUM_OPACITY_DEFAULT).coerceIn(SPECTRUM_OPACITY_MIN, SPECTRUM_OPACITY_MAX)
 
 fun homeVisibilityFromStored(entriesRaw: String?, sectionsRaw: String?): HomeVisibility = HomeVisibility(
     entries = homeEntriesFromStored(entriesRaw),

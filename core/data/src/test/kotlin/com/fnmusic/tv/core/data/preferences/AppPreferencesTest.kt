@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.fnmusic.tv.core.data.local.AppDatabase
 import com.fnmusic.tv.core.data.local.LocalStore
 import com.fnmusic.tv.core.model.PlayerStyle
+import com.fnmusic.tv.core.model.preferences.AudioSpectrumColorMode
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumStyle
 import com.fnmusic.tv.core.model.preferences.CacheBudget
 import com.fnmusic.tv.core.model.preferences.HomeEntry
@@ -191,5 +192,25 @@ class AppPreferencesTest {
         context.getSharedPreferences("app_preferences", Context.MODE_PRIVATE)
             .edit().putString("audio_spectrum_style", "Removed").commit()
         assertEquals(AudioSpectrumStyle.Bars, AppPreferences(context, localStore).state.value.spectrumStyle)
+    }
+
+    @Test fun `spectrum color mode and opacity persist and clamp invalid values`() = runBlocking {
+        val preferences = AppPreferences(context, localStore)
+        assertEquals(AudioSpectrumColorMode.Dynamic, preferences.state.value.spectrumColorMode)
+        assertEquals(80, preferences.state.value.spectrumOpacity)
+
+        preferences.setSpectrumColorMode(AudioSpectrumColorMode.Theme)
+        preferences.setSpectrumOpacity(40)
+        assertEquals(AudioSpectrumColorMode.Theme, AppPreferences(context, localStore).state.value.spectrumColorMode)
+        assertEquals(40, AppPreferences(context, localStore).state.value.spectrumOpacity)
+
+        preferences.setSpectrumOpacity(5)
+        assertEquals(20, preferences.state.value.spectrumOpacity)
+        preferences.setSpectrumOpacity(150)
+        assertEquals(100, preferences.state.value.spectrumOpacity)
+
+        context.getSharedPreferences("app_preferences", Context.MODE_PRIVATE)
+            .edit().putString("audio_spectrum_color_mode", "Removed").commit()
+        assertEquals(AudioSpectrumColorMode.Dynamic, AppPreferences(context, localStore).state.value.spectrumColorMode)
     }
 }

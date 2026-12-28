@@ -1,7 +1,9 @@
 package com.fnmusic.tv.core.data.scanconfig
 
 import com.fnmusic.tv.core.model.PlayerStyle
+import com.fnmusic.tv.core.model.preferences.AudioSpectrumColorMode
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumStyle
+import com.fnmusic.tv.core.model.preferences.SPECTRUM_OPACITY_DEFAULT
 import com.fnmusic.tv.core.model.preferences.HomeEntry
 import com.fnmusic.tv.core.model.preferences.HomeSection
 import com.fnmusic.tv.core.model.preferences.LyricsBackgroundKind
@@ -26,6 +28,8 @@ data class ScanConfigState(
     val homeSections: List<HomeSection>,
     val remainingSeconds: Long,
     val spectrumStyle: AudioSpectrumStyle = AudioSpectrumStyle.Bars,
+    val spectrumColorMode: AudioSpectrumColorMode = AudioSpectrumColorMode.Dynamic,
+    val spectrumOpacity: Int = SPECTRUM_OPACITY_DEFAULT,
 )
 
 /**
@@ -41,6 +45,8 @@ data class ScanConfigUpdate(
     val clearBackgroundImage: Boolean = false,
     val backgroundPolicy: LyricsBackgroundPolicy? = null,
     val spectrumStyle: AudioSpectrumStyle? = null,
+    val spectrumColorMode: AudioSpectrumColorMode? = null,
+    val spectrumOpacity: Int? = null,
     val clearCustomFont: Boolean = false,
     val homeEntries: List<HomeEntry>? = null,
     val homeSections: List<HomeSection>? = null,

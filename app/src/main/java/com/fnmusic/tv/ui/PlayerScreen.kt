@@ -374,8 +374,6 @@ internal fun ImmersivePlayer(
         }
         PlayerMainContent(
             style = preferences.playerStyle,
-            spectrumStyle = preferences.spectrumStyle,
-            spectrumAccent = spectrumAccent,
             controlsVisible = controlsVisible,
             artworkBitmap = artworkBitmap,
             placeholderAccent = ambienceColor,
@@ -412,6 +410,24 @@ internal fun ImmersivePlayer(
             lyricsBackgroundKind = preferences.lyricsBackgroundKind,
             lyricsBackgroundPolicy = preferences.lyricsBackgroundPolicy,
         )
+        if (preferences.spectrumStyle != AudioSpectrumStyle.Off && !queueVisible) {
+            AudioSpectrumVisualizer(
+                style = preferences.spectrumStyle,
+                accent = spectrumAccent,
+                colorMode = preferences.spectrumColorMode,
+                opacity = preferences.spectrumOpacity,
+                playing = playback.isPlaying,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(
+                        start = 48.dp,
+                        end = 48.dp,
+                        bottom = if (controlsVisible && !stylePickerVisible) 126.dp else 14.dp,
+                    )
+                    .height(if (preferences.spectrumStyle == AudioSpectrumStyle.Radial) 84.dp else 62.dp),
+            )
+        }
         if (controlsVisible && !queueVisible) {
             PlaybackProgressValues(playbackProgress) { positionMs, durationMs ->
                 PlayerControlOverlay(
@@ -641,8 +657,6 @@ private class PlayerStage(
     val artist: String,
     val audioFormat: String,
     val isPlaying: Boolean,
-    val spectrumStyle: AudioSpectrumStyle,
-    val spectrumAccent: Color,
     val lyricIdentity: NowPlayingIdentity?,
     val syncedLyrics: SyncedLyrics?,
     val staticLyric: String?,
@@ -670,8 +684,6 @@ private class PlayerStage(
 @Composable
 private fun PlayerMainContent(
     style: PlayerStyle,
-    spectrumStyle: AudioSpectrumStyle,
-    spectrumAccent: Color,
     controlsVisible: Boolean,
     artworkBitmap: Bitmap?,
     placeholderAccent: Color,
@@ -751,8 +763,6 @@ private fun PlayerMainContent(
                     artist = artist,
                     audioFormat = audioFormat,
                     isPlaying = isPlaying,
-                    spectrumStyle = spectrumStyle,
-                    spectrumAccent = spectrumAccent,
                     lyricIdentity = lyricIdentity,
                     syncedLyrics = syncedLyrics,
                     playbackProgress = playbackProgress,
@@ -792,31 +802,13 @@ private fun PlayerMainContent(
                     contentAlignment = Alignment.Center,
                 ) {
                     val discSize = minOf(maxWidth, (maxHeight - 72.dp).coerceAtLeast(160.dp)).coerceAtMost(430.dp)
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        DiscArtwork(artworkBitmap, placeholder, placeholderAccent, isPlaying, discSize)
-                        if (spectrumStyle != AudioSpectrumStyle.Off) {
-                            Spacer(Modifier.height(14.dp))
-                            AudioSpectrumVisualizer(
-                                style = spectrumStyle,
-                                accent = spectrumAccent,
-                                playing = isPlaying,
-                                modifier = Modifier
-                                    .width(discSize)
-                                    .height(if (spectrumStyle == AudioSpectrumStyle.Radial) 72.dp else 44.dp),
-                            )
-                        }
-                    }
+                    DiscArtwork(artworkBitmap, placeholder, placeholderAccent, isPlaying, discSize)
                 }
                 PlayerDetails(
                     title = title,
                     artist = artist,
                     audioFormat = audioFormat,
                     isPlaying = isPlaying,
-                    spectrumStyle = null,
-                    spectrumAccent = spectrumAccent,
                     lyricIdentity = lyricIdentity,
                     syncedLyrics = syncedLyrics,
                     playbackProgress = playbackProgress,
@@ -855,8 +847,6 @@ private fun PlayerMainContent(
                 artist = artist,
                 audioFormat = audioFormat,
                 isPlaying = isPlaying,
-                spectrumStyle = spectrumStyle,
-                spectrumAccent = spectrumAccent,
                 lyricIdentity = lyricIdentity,
                 syncedLyrics = syncedLyrics,
                 staticLyric = staticLyric,
@@ -964,20 +954,7 @@ private fun PlayerLyricsLayout(stage: PlayerStage) {
                     AudioFormatBadge(stage.audioFormat, poster = false)
                 }
             }
-            if (stage.spectrumStyle != AudioSpectrumStyle.Off) {
-                Spacer(Modifier.height(4.dp))
-                AudioSpectrumVisualizer(
-                    style = stage.spectrumStyle,
-                    accent = stage.spectrumAccent,
-                    playing = stage.isPlaying,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(if (stage.spectrumStyle == AudioSpectrumStyle.Radial) 56.dp else 32.dp),
-                )
-                Spacer(Modifier.height(6.dp))
-            } else {
-                Spacer(Modifier.height(14.dp))
-            }
+            Spacer(Modifier.height(14.dp))
             SmoothLyricProgress(
                 progress = stage.playbackProgress,
                 isPlaying = stage.isPlaying,
@@ -1093,8 +1070,6 @@ private fun PlayerDetails(
     artist: String,
     audioFormat: String,
     isPlaying: Boolean,
-    spectrumStyle: AudioSpectrumStyle?,
-    spectrumAccent: Color,
     lyricIdentity: NowPlayingIdentity?,
     syncedLyrics: SyncedLyrics?,
     playbackProgress: State<PlaybackProgressState>,
@@ -1143,18 +1118,7 @@ private fun PlayerDetails(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        if (spectrumStyle != null && spectrumStyle != AudioSpectrumStyle.Off) {
-            Spacer(Modifier.height(10.dp))
-            AudioSpectrumVisualizer(
-                style = spectrumStyle,
-                accent = spectrumAccent,
-                playing = isPlaying,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(if (spectrumStyle == AudioSpectrumStyle.Radial) 72.dp else 40.dp),
-            )
-        }
-        Spacer(Modifier.height(if (spectrumStyle != null && spectrumStyle != AudioSpectrumStyle.Off) 22.dp else if (poster) 44.dp else 34.dp))
+        Spacer(Modifier.height(if (poster) 44.dp else 34.dp))
         SmoothLyricProgress(
             progress = playbackProgress,
             isPlaying = isPlaying,

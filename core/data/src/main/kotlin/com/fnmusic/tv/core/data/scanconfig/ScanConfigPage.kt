@@ -45,6 +45,9 @@ internal val SCAN_CONFIG_PAGE_HTML: String = """
     .field{display:block;font-size:13px;color:#aab6b2;margin:12px 0 0}
     input[type=url]{width:100%;height:44px;margin-top:6px;padding:0 12px;border-radius:10px;border:1px solid #333e3b;background:#1c2422;color:#eef2f0;font-size:15px;outline:none;appearance:none}
     input[type=url]:focus{border-color:#e2725b}
+    .range-row{display:flex;align-items:center;gap:12px;margin-top:6px}
+    .range-row input[type=range]{flex:1;accent-color:#e2725b;height:32px;margin:0}
+    #opacityValue{min-width:46px;text-align:right;font-size:14px;color:#eef2f0;font-weight:600}
     .row{display:flex;gap:8px;margin-top:10px}
     .row button{flex:1;height:42px;border-radius:21px;border:0;font-size:14px;font-weight:600;background:#e2725b;color:#ffffff}
     .row button.ghost{background:#252e2f;color:#d2dbd8;border:1px solid #333e3b}
@@ -64,7 +67,14 @@ internal val SCAN_CONFIG_PAGE_HTML: String = """
     <div class="seg" id="styles"></div>
     <p class="label">音频频谱</p>
     <div class="seg" id="spectra"></div>
-    <p class="hint">频谱随当前播放音乐实时变化，选「关闭」即可隐藏。</p>
+    <p class="label">频谱色彩</p>
+    <div class="seg" id="spectrumColors"></div>
+    <p class="label">频谱透明度</p>
+    <div class="range-row">
+    <input id="spectrumOpacity" type="range" min="20" max="100" step="20" value="80">
+    <span id="opacityValue">80%</span>
+    </div>
+    <p class="hint">频谱固定在播放页底部，随音乐实时变化；选「关闭」即可隐藏。</p>
     </div>
 
     <div class="group">
@@ -134,12 +144,15 @@ internal val SCAN_CONFIG_PAGE_HTML: String = """
       var fontStatus = document.getElementById("fontStatus");
       var bgUrlInput = document.getElementById("bgUrl");
       var bgStatus = document.getElementById("bgStatus");
+      var opacityInput = document.getElementById("spectrumOpacity");
+      var opacityValue = document.getElementById("opacityValue");
       var timer = null;
       var remaining = 0;
       var state = null;
 
       var STYLES = [["Cover", "CD 转盘"], ["Poster", "大海报"], ["Lyrics", "全屏歌词"]];
       var SPECTRA = [["Off", "关闭"], ["Bars", "律动柱"], ["Mirror", "镜像柱"], ["Wave", "流动波"], ["Radial", "环形光环"]];
+      var SPECTRUM_COLORS = [["Theme", "主题色"], ["Dynamic", "动态彩色"]];
       var SIZES = [["Small", "小"], ["Medium", "标准"], ["Large", "大"], ["ExtraLarge", "特大"]];
       var FAMILIES = [["System", "系统默认"], ["Sans", "思源黑体"], ["Serif", "思源宋体"], ["Custom", "自定义"]];
       var POLICIES = [["CoverFirst", "封面优先"], ["AlwaysBackground", "强制背景"], ["Random", "随机"]];
@@ -270,6 +283,7 @@ internal val SCAN_CONFIG_PAGE_HTML: String = """
         if (!state) return;
         renderSegment("styles", STYLES, state.playerStyle, function (value) { pick({ playerStyle: value }); });
         renderSegment("spectra", SPECTRA, state.spectrumStyle, function (value) { pick({ spectrumStyle: value }); });
+        renderSegment("spectrumColors", SPECTRUM_COLORS, state.spectrumColorMode, function (value) { pick({ spectrumColorMode: value }); });
         renderSegment("sizes", SIZES, state.lyricsFontSize, function (value) { pick({ lyricsFontSize: value }); });
         renderSegment("families", FAMILIES, state.lyricsFontFamily, function (value) { pick({ lyricsFontFamily: value }); });
         renderSegment("policies", POLICIES, state.backgroundPolicy, function (value) { pick({ backgroundPolicy: value }); });
@@ -280,6 +294,13 @@ internal val SCAN_CONFIG_PAGE_HTML: String = """
           pick({ homeSections: next });
         });
       }
+
+      opacityInput.addEventListener("input", function () {
+        opacityValue.textContent = opacityInput.value + "%";
+      });
+      opacityInput.addEventListener("change", function () {
+        pick({ spectrumOpacity: parseInt(opacityInput.value, 10) });
+      });
 
       function startTimer(seconds) {
         remaining = seconds;
@@ -305,6 +326,9 @@ internal val SCAN_CONFIG_PAGE_HTML: String = """
       function applyState(next) {
         state = next;
         renderSegments();
+        var opacity = next.spectrumOpacity || 80;
+        opacityInput.value = String(opacity);
+        opacityValue.textContent = opacity + "%";
         bgUrlInput.value = next.backgroundUrl || "";
         if (next.hasLocalBackground) {
           bgStatus.textContent = next.backgroundKind === "Video"

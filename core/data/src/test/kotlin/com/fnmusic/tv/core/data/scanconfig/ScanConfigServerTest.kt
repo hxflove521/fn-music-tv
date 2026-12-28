@@ -1,6 +1,7 @@
 package com.fnmusic.tv.core.data.scanconfig
 
 import com.fnmusic.tv.core.model.PlayerStyle
+import com.fnmusic.tv.core.model.preferences.AudioSpectrumColorMode
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumStyle
 import com.fnmusic.tv.core.model.preferences.HomeEntry
 import com.fnmusic.tv.core.model.preferences.HomeSection
@@ -103,6 +104,8 @@ class ScanConfigServerTest {
                 backgroundKind = LyricsBackgroundKind.Video,
                 backgroundPolicy = LyricsBackgroundPolicy.CoverFirst,
                 spectrumStyle = AudioSpectrumStyle.Mirror,
+                spectrumColorMode = AudioSpectrumColorMode.Theme,
+                spectrumOpacity = 60,
             ),
         )
         val server = newServer(handler)
@@ -119,6 +122,8 @@ class ScanConfigServerTest {
             assertTrue(response.body.contains("\"backgroundKind\":\"Video\""))
             assertTrue(response.body.contains("\"backgroundPolicy\":\"CoverFirst\""))
             assertTrue(response.body.contains("\"spectrumStyle\":\"Mirror\""))
+            assertTrue(response.body.contains("\"spectrumColorMode\":\"Theme\""))
+            assertTrue(response.body.contains("\"spectrumOpacity\":60"))
             assertTrue(
                 response.body.contains(
                     "\"homeEntries\":[\"RecentListening\",\"Roam\",\"Favorites\",\"RecentPlayed\",\"Playlists\"]",
@@ -144,7 +149,7 @@ class ScanConfigServerTest {
             val response = request(
                 "${baseUrl(started.url)}/api/settings",
                 "POST",
-                """{"playerStyle":"Cover","lyricsFontSize":"ExtraLarge","lyricsFontFamily":"Custom","backgroundUrl":"https://example.com/a.mp4","backgroundKind":"Video","clearBackgroundImage":true,"backgroundPolicy":"Random","spectrumStyle":"Wave"}""".toByteArray(),
+                """{"playerStyle":"Cover","lyricsFontSize":"ExtraLarge","lyricsFontFamily":"Custom","backgroundUrl":"https://example.com/a.mp4","backgroundKind":"Video","clearBackgroundImage":true,"backgroundPolicy":"Random","spectrumStyle":"Wave","spectrumColorMode":"Theme","spectrumOpacity":40}""".toByteArray(),
                 keyOf(started.url),
                 contentType = "application/json",
             )
@@ -158,6 +163,8 @@ class ScanConfigServerTest {
             assertTrue(update.clearBackgroundImage)
             assertEquals(LyricsBackgroundPolicy.Random, update.backgroundPolicy)
             assertEquals(AudioSpectrumStyle.Wave, update.spectrumStyle)
+            assertEquals(AudioSpectrumColorMode.Theme, update.spectrumColorMode)
+            assertEquals(40, update.spectrumOpacity)
         } finally {
             server.close()
         }
@@ -235,6 +242,22 @@ class ScanConfigServerTest {
                 contentType = "application/json",
             )
             assertEquals(400, badUrl.status)
+            val badOpacity = request(
+                "${baseUrl(started.url)}/api/settings",
+                "POST",
+                """{"spectrumOpacity":150}""".toByteArray(),
+                keyOf(started.url),
+                contentType = "application/json",
+            )
+            assertEquals(400, badOpacity.status)
+            val badColor = request(
+                "${baseUrl(started.url)}/api/settings",
+                "POST",
+                """{"spectrumColorMode":"Rainbow"}""".toByteArray(),
+                keyOf(started.url),
+                contentType = "application/json",
+            )
+            assertEquals(400, badColor.status)
             assertTrue(handler.updates.isEmpty())
         } finally {
             server.close()

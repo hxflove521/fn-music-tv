@@ -3,7 +3,10 @@ package com.fnmusic.tv.core.data.scanconfig
 import com.fnmusic.tv.core.data.pairing.Base64Url
 import com.fnmusic.tv.core.data.pairing.defaultLanAddress
 import com.fnmusic.tv.core.model.PlayerStyle
+import com.fnmusic.tv.core.model.preferences.AudioSpectrumColorMode
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumStyle
+import com.fnmusic.tv.core.model.preferences.SPECTRUM_OPACITY_MAX
+import com.fnmusic.tv.core.model.preferences.SPECTRUM_OPACITY_MIN
 import com.fnmusic.tv.core.model.preferences.HomeEntry
 import com.fnmusic.tv.core.model.preferences.HomeSection
 import com.fnmusic.tv.core.model.preferences.LyricsBackgroundKind
@@ -320,6 +323,8 @@ class ScanConfigServer(
         val familyRaw = fields.optionalString("lyricsFontFamily")
         val policyRaw = fields.optionalString("backgroundPolicy")
         val spectrumRaw = fields.optionalString("spectrumStyle")
+        val spectrumColorRaw = fields.optionalString("spectrumColorMode")
+        val spectrumOpacityRaw = fields.optionalInt("spectrumOpacity")
         val kindRaw = fields.optionalString("backgroundKind")
         val entriesRaw = fields.optionalStringArray("homeEntries")
         val sectionsRaw = fields.optionalStringArray("homeSections")
@@ -343,6 +348,12 @@ class ScanConfigServer(
             },
             spectrumStyle = spectrumRaw?.let { raw ->
                 AudioSpectrumStyle.entries.firstOrNull { it.name == raw } ?: throw InvalidPayload()
+            },
+            spectrumColorMode = spectrumColorRaw?.let { raw ->
+                AudioSpectrumColorMode.entries.firstOrNull { it.name == raw } ?: throw InvalidPayload()
+            },
+            spectrumOpacity = spectrumOpacityRaw?.also {
+                if (it !in SPECTRUM_OPACITY_MIN..SPECTRUM_OPACITY_MAX) throw InvalidPayload()
             },
             backgroundUrl = backgroundUrl,
             backgroundKind = kindRaw?.let { raw ->
@@ -368,6 +379,14 @@ class ScanConfigServer(
         val primitive = element as? JsonPrimitive ?: throw InvalidPayload()
         if (!primitive.isString) throw InvalidPayload()
         return primitive.content
+    }
+
+    private fun JsonObject.optionalInt(name: String): Int? {
+        val element = this[name] ?: return null
+        if (element is JsonNull) return null
+        val primitive = element as? JsonPrimitive ?: throw InvalidPayload()
+        if (primitive.isString) throw InvalidPayload()
+        return primitive.content.toIntOrNull() ?: throw InvalidPayload()
     }
 
     private fun JsonObject.optionalBoolean(name: String): Boolean {
@@ -405,6 +424,8 @@ class ScanConfigServer(
         put("backgroundKind", state.backgroundKind.name)
         put("backgroundPolicy", state.backgroundPolicy.name)
         put("spectrumStyle", state.spectrumStyle.name)
+        put("spectrumColorMode", state.spectrumColorMode.name)
+        put("spectrumOpacity", state.spectrumOpacity)
         put("homeEntries", buildJsonArray {
             state.homeEntries.forEach { add(JsonPrimitive(it.name)) }
         })

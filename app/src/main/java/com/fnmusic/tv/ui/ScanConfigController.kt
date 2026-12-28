@@ -38,6 +38,8 @@ internal class ScanConfigController(
             backgroundKind = current.lyricsBackgroundKind,
             backgroundPolicy = current.lyricsBackgroundPolicy,
             spectrumStyle = current.spectrumStyle,
+            spectrumColorMode = current.spectrumColorMode,
+            spectrumOpacity = current.spectrumOpacity,
             homeEntries = current.homeVisibility.entries,
             homeSections = current.homeVisibility.sections,
             remainingSeconds = 0L,
@@ -55,6 +57,8 @@ internal class ScanConfigController(
         }
         update.backgroundPolicy?.let(preferences::setLyricsBackgroundPolicy)
         update.spectrumStyle?.let(preferences::setSpectrumStyle)
+        update.spectrumColorMode?.let(preferences::setSpectrumColorMode)
+        update.spectrumOpacity?.let(preferences::setSpectrumOpacity)
         if (update.clearCustomFont) {
             fontStore.clear()
             if (preferences.state.value.lyricsFontFamily == LyricsFontFamily.Custom) {

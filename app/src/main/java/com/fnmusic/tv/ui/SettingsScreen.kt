@@ -59,6 +59,7 @@ import com.fnmusic.tv.BuildConfig
 import com.fnmusic.tv.R
 import com.fnmusic.tv.core.data.preferences.AppPreferences
 import com.fnmusic.tv.core.model.PlayerStyle
+import com.fnmusic.tv.core.model.preferences.AudioSpectrumColorMode
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumStyle
 import com.fnmusic.tv.core.model.preferences.CacheBudget
 import com.fnmusic.tv.core.model.preferences.CacheUsage
@@ -87,6 +88,8 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
     val styleFocuses = remember { List(PlayerStyle.entries.size) { FocusRequester() } }
     val spectrumToggleFocus = remember { FocusRequester() }
     val spectrumStyleFocuses = remember { List(AudioSpectrumStyle.entries.size - 1) { FocusRequester() } }
+    val spectrumColorFocuses = remember { List(AudioSpectrumColorMode.entries.size) { FocusRequester() } }
+    val spectrumOpacityFocuses = remember { List(spectrumOpacityChoices.size) { FocusRequester() } }
     var lastSpectrumStyle by remember { mutableStateOf(
         preferences.spectrumStyle.takeUnless { it == AudioSpectrumStyle.Off } ?: AudioSpectrumStyle.Bars,
     ) }
@@ -230,7 +233,7 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                                     .width(96.dp)
                                     .focusProperties {
                                         up = spectrumToggleFocus
-                                        down = lyricsSizeFocuses.first()
+                                        down = spectrumColorFocuses.first()
                                         left = if (index == 0) {
                                             spectrumToggleFocus
                                         } else {
@@ -245,6 +248,64 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                                     },
                             )
                         }
+                }
+                SettingsDivider()
+                SettingsRow(
+                    label = "频谱色彩",
+                    hint = "动态彩色随频段与时间流动；主题色随封面变化",
+                    height = 68.dp,
+                ) {
+                    val spectrumEnabled = preferences.spectrumStyle != AudioSpectrumStyle.Off
+                    AudioSpectrumColorMode.entries.forEachIndexed { index, mode ->
+                        SettingsChoiceButton(
+                            label = spectrumColorModeLabel(mode),
+                            selected = preferences.spectrumColorMode == mode,
+                            enabled = spectrumEnabled,
+                            onClick = { container.appPreferences.setSpectrumColorMode(mode) },
+                            modifier = Modifier
+                                .width(96.dp)
+                                .focusProperties {
+                                    up = spectrumStyleFocuses.first()
+                                    down = spectrumOpacityFocuses.first()
+                                    left = spectrumColorFocuses.getOrNull(index - 1)
+                                        ?: FocusRequester.Cancel
+                                    right = spectrumColorFocuses.getOrNull(index + 1)
+                                        ?: FocusRequester.Cancel
+                                }
+                                .focusRequester(spectrumColorFocuses[index])
+                                .semantics {
+                                    contentDescription = "频谱色彩：${spectrumColorModeLabel(mode)}"
+                                },
+                        )
+                    }
+                }
+                SettingsDivider()
+                SettingsRow(
+                    label = "频谱透明度",
+                    hint = "调节播放页底部频谱的明暗强弱",
+                    height = 68.dp,
+                ) {
+                    val spectrumEnabled = preferences.spectrumStyle != AudioSpectrumStyle.Off
+                    spectrumOpacityChoices.forEachIndexed { index, percent ->
+                        SettingsChoiceButton(
+                            label = "$percent%",
+                            selected = preferences.spectrumOpacity == percent,
+                            enabled = spectrumEnabled,
+                            onClick = { container.appPreferences.setSpectrumOpacity(percent) },
+                            modifier = Modifier
+                                .width(72.dp)
+                                .focusProperties {
+                                    up = spectrumColorFocuses.first()
+                                    down = lyricsSizeFocuses.first()
+                                    left = spectrumOpacityFocuses.getOrNull(index - 1)
+                                        ?: FocusRequester.Cancel
+                                    right = spectrumOpacityFocuses.getOrNull(index + 1)
+                                        ?: FocusRequester.Cancel
+                                }
+                                .focusRequester(spectrumOpacityFocuses[index])
+                                .semantics { contentDescription = "频谱透明度：$percent%" },
+                        )
+                    }
                 }
             }
 
@@ -266,7 +327,7 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                                     up = if (preferences.spectrumStyle == AudioSpectrumStyle.Off) {
                                         spectrumToggleFocus
                                     } else {
-                                        spectrumStyleFocuses.first()
+                                        spectrumOpacityFocuses.first()
                                     }
                                     down = lyricsFamilyFocuses.first()
                                     left = lyricsSizeFocuses.getOrNull(index - 1) ?: FocusRequester.Cancel
