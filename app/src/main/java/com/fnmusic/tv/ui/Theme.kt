@@ -4,13 +4,41 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.font.FontFamily
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Typography
 import androidx.tv.material3.darkColorScheme
 import androidx.tv.material3.lightColorScheme
+
+/** 当前应用到整个 APP 的字体；显式指定 TextStyle 的少数组件也会读取它。 */
+internal val LocalAppFontFamily = staticCompositionLocalOf<FontFamily> { FontFamily.Default }
+
+private fun typographyWithFont(fontFamily: FontFamily): Typography {
+    val base = Typography()
+    return base.copy(
+        displayLarge = base.displayLarge.copy(fontFamily = fontFamily),
+        displayMedium = base.displayMedium.copy(fontFamily = fontFamily),
+        displaySmall = base.displaySmall.copy(fontFamily = fontFamily),
+        headlineLarge = base.headlineLarge.copy(fontFamily = fontFamily),
+        headlineMedium = base.headlineMedium.copy(fontFamily = fontFamily),
+        headlineSmall = base.headlineSmall.copy(fontFamily = fontFamily),
+        titleLarge = base.titleLarge.copy(fontFamily = fontFamily),
+        titleMedium = base.titleMedium.copy(fontFamily = fontFamily),
+        titleSmall = base.titleSmall.copy(fontFamily = fontFamily),
+        bodyLarge = base.bodyLarge.copy(fontFamily = fontFamily),
+        bodyMedium = base.bodyMedium.copy(fontFamily = fontFamily),
+        bodySmall = base.bodySmall.copy(fontFamily = fontFamily),
+        labelLarge = base.labelLarge.copy(fontFamily = fontFamily),
+        labelMedium = base.labelMedium.copy(fontFamily = fontFamily),
+        labelSmall = base.labelSmall.copy(fontFamily = fontFamily),
+    )
+}
 
 private data class FnPalette(
     val Background: Color,
@@ -138,9 +166,16 @@ object FnColors {
 }
 
 @Composable
-fun FnMusicTheme(darkTheme: Boolean = true, content: @Composable () -> Unit) {
+fun FnMusicTheme(
+    darkTheme: Boolean = true,
+    appFontFamily: FontFamily? = null,
+    content: @Composable () -> Unit,
+) {
     FnColors.applyTheme(darkTheme)
     PlayerColors.applyTheme(darkTheme)
+    val typography = remember(appFontFamily) {
+        appFontFamily?.let(::typographyWithFont) ?: Typography()
+    }
     val scheme = if (darkTheme) {
         darkColorScheme(
             primary = FnColors.Coral,
@@ -164,7 +199,11 @@ fun FnMusicTheme(darkTheme: Boolean = true, content: @Composable () -> Unit) {
             onSurface = FnColors.Text,
         )
     }
-    MaterialTheme(colorScheme = scheme) {
-        CompositionLocalProvider(LocalContentColor provides FnColors.Text, content = content)
+    MaterialTheme(colorScheme = scheme, typography = typography) {
+        CompositionLocalProvider(
+            LocalContentColor provides FnColors.Text,
+            LocalAppFontFamily provides (appFontFamily ?: FontFamily.Default),
+            content = content,
+        )
     }
 }

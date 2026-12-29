@@ -90,7 +90,10 @@ import com.fnmusic.tv.core.data.server.ServerUrlNormalizer
 import com.fnmusic.tv.core.data.server.ServerUrlResult
 import com.fnmusic.tv.core.model.AppError
 import com.fnmusic.tv.core.model.preferences.AppThemeMode
+import com.fnmusic.tv.core.model.preferences.FontScope
+import com.fnmusic.tv.core.model.preferences.LyricsFontFamily
 import com.fnmusic.tv.core.model.AppException
+import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -101,13 +104,21 @@ internal fun FnMusicApp(container: AppUiDependencies, onExitApplication: () -> U
     val updateState by container.updateController.state.collectAsStateWithLifecycle()
     val pairingPort by container.appPreferences.pairingPort.collectAsStateWithLifecycle()
     val preferences by container.appPreferences.state.collectAsStateWithLifecycle()
+    val customFont by container.customFontStore.state.collectAsStateWithLifecycle()
     val systemDarkTheme = isSystemInDarkTheme()
     val darkTheme = when (preferences.appThemeMode) {
         AppThemeMode.System -> systemDarkTheme
         AppThemeMode.Dark -> true
         AppThemeMode.Light -> false
     }
-    FnMusicTheme(darkTheme = darkTheme) {
+    val selectedFontFamily = preferences.lyricsFontFamily.composeFontFamily(
+        customFont.filePath?.takeIf { customFont.valid }?.let(::File),
+    )
+    val appFontFamily = selectedFontFamily.takeIf {
+        preferences.fontScope == FontScope.WholeApp &&
+            preferences.lyricsFontFamily != LyricsFontFamily.System
+    }
+    FnMusicTheme(darkTheme = darkTheme, appFontFamily = appFontFamily) {
         Box(Modifier.fillMaxSize().background(FnColors.Background)) {
             when (val current = session) {
                 SessionState.Loading -> BrandLoading()
@@ -920,7 +931,11 @@ internal fun TvTextField(
                 .background(FnColors.Surface, RoundedCornerShape(6.dp))
                 .border(if (focused) 3.dp else 1.dp, if (focused) FnColors.Coral else FnColors.Border, RoundedCornerShape(6.dp)),
             readOnly = !editing,
-            textStyle = TextStyle(color = FnColors.Text, fontSize = 22.sp),
+            textStyle = TextStyle(
+                color = FnColors.Text,
+                fontSize = 22.sp,
+                fontFamily = LocalAppFontFamily.current,
+            ),
             cursorBrush = SolidColor(FnColors.Coral),
             singleLine = true,
             keyboardOptions = KeyboardOptions(

@@ -7,6 +7,7 @@ import com.fnmusic.tv.core.data.scanconfig.ScanConfigHandler
 import com.fnmusic.tv.core.data.scanconfig.ScanConfigResult
 import com.fnmusic.tv.core.data.scanconfig.ScanConfigState
 import com.fnmusic.tv.core.data.scanconfig.ScanConfigUpdate
+import com.fnmusic.tv.core.model.preferences.FontScope
 import com.fnmusic.tv.core.model.preferences.LyricsBackgroundKind
 import com.fnmusic.tv.core.model.preferences.LyricsFontFamily
 import java.io.File
@@ -42,6 +43,7 @@ internal class ScanConfigController(
             spectrumOpacity = current.spectrumOpacity,
             spectrumBarWidth = current.spectrumBarWidth,
             appThemeMode = current.appThemeMode,
+            fontScope = current.fontScope,
             homeEntries = current.homeVisibility.entries,
             homeSections = current.homeVisibility.sections,
             remainingSeconds = 0L,
@@ -63,6 +65,7 @@ internal class ScanConfigController(
         update.spectrumOpacity?.let(preferences::setSpectrumOpacity)
         update.spectrumBarWidth?.let(preferences::setSpectrumBarWidth)
         update.appThemeMode?.let(preferences::setAppThemeMode)
+        update.fontScope?.let(preferences::setFontScope)
         if (update.clearCustomFont) {
             fontStore.clear()
             if (preferences.state.value.lyricsFontFamily == LyricsFontFamily.Custom) {

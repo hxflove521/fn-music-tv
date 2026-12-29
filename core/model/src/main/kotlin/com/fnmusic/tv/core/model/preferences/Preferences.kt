@@ -17,6 +17,9 @@ enum class LyricsFontSize(val scale: Float) {
 
 enum class LyricsFontFamily { System, Sans, Serif, Custom }
 
+/** 所选字体的作用范围：[Lyrics] 仅用于歌词，[WholeApp] 应用到整个应用界面。 */
+enum class FontScope { Lyrics, WholeApp }
+
 /** 播放器音频频谱样式；[Off] 表示关闭频谱显示。 */
 enum class AudioSpectrumStyle { Off, Bars, Dots, Wave, Radial }
 
@@ -68,6 +71,7 @@ data class AppPreferencesState(
     val onlineLyricsMatchingEnabled: Boolean = true,
     val lyricsFontSize: LyricsFontSize = LyricsFontSize.Medium,
     val lyricsFontFamily: LyricsFontFamily = LyricsFontFamily.System,
+    val fontScope: FontScope = FontScope.Lyrics,
     val lyricsBackgroundUri: String? = null,
     val lyricsBackgroundUrl: String? = null,
     val lyricsBackgroundKind: LyricsBackgroundKind = LyricsBackgroundKind.Image,
@@ -97,6 +101,9 @@ fun lyricsFontSizeFromStored(raw: String?): LyricsFontSize =
 
 fun lyricsFontFamilyFromStored(raw: String?): LyricsFontFamily =
     raw?.let { stored -> LyricsFontFamily.entries.firstOrNull { it.name == stored } } ?: LyricsFontFamily.System
+
+fun fontScopeFromStored(raw: String?): FontScope =
+    raw?.let { stored -> FontScope.entries.firstOrNull { it.name == stored } } ?: FontScope.Lyrics
 
 fun lyricsBackgroundPolicyFromStored(raw: String?): LyricsBackgroundPolicy =
     raw?.let { stored -> LyricsBackgroundPolicy.entries.firstOrNull { it.name == stored } }

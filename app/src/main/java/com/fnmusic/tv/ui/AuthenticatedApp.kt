@@ -531,6 +531,7 @@ internal fun NowPlayingPill(
                         fontSize = 9.sp,
                         lineHeight = 9.sp,
                         style = TextStyle(
+                            fontFamily = LocalAppFontFamily.current,
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),
                         maxLines = 1,
@@ -543,6 +544,7 @@ internal fun NowPlayingPill(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         style = TextStyle(
+                            fontFamily = LocalAppFontFamily.current,
                             platformStyle = PlatformTextStyle(includeFontPadding = true),
                         ),
                         maxLines = 1,

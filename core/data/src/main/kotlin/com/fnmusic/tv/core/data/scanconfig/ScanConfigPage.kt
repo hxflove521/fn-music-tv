@@ -92,6 +92,9 @@ internal val SCAN_CONFIG_PAGE_HTML: String = """
     <div class="seg" id="sizes"></div>
     <p class="label">全屏歌词字体</p>
     <div class="seg" id="families"></div>
+    <p class="label">字体应用范围</p>
+    <div class="seg" id="fontScopes"></div>
+    <p class="hint">「仅歌词」只改变歌词字体；「全应用」同步应用到整个 APP 界面。</p>
     <p class="hint" id="fontStatus">未上传自定义字体</p>
     <label class="file">选择本地字体文件（.ttf / .otf，最大 12 MB）
     <input id="fontFile" type="file" accept=".ttf,.otf,font/ttf,font/otf,application/x-font-ttf,application/x-font-opentype,application/octet-stream">
@@ -166,6 +169,7 @@ internal val SCAN_CONFIG_PAGE_HTML: String = """
       var SPECTRUM_BAR_WIDTHS = [["Thin", "细"], ["Medium", "标准"], ["Thick", "粗"]];
       var SIZES = [["Small", "小"], ["Medium", "标准"], ["Large", "大"], ["ExtraLarge", "特大"]];
       var FAMILIES = [["System", "系统默认"], ["Sans", "思源黑体"], ["Serif", "思源宋体"], ["Custom", "自定义"]];
+      var FONT_SCOPES = [["Lyrics", "仅歌词"], ["WholeApp", "全应用"]];
       var POLICIES = [["CoverFirst", "封面优先"], ["AlwaysBackground", "强制背景"], ["Random", "随机"]];
       var ENTRIES = [["RecentListening", "最近在听"], ["Roam", "漫游"], ["Favorites", "收藏"], ["RecentPlayed", "最近播放"], ["Playlists", "我的歌单"]];
       var SECTIONS = [["RecentPlayed", "最近播放"], ["RecentAddedTracks", "最近添加歌曲"], ["RecentAddedAlbums", "最近添加专辑"], ["MyPlaylists", "我的歌单"]];
@@ -299,6 +303,7 @@ internal val SCAN_CONFIG_PAGE_HTML: String = """
         renderSegment("spectrumBarWidths", SPECTRUM_BAR_WIDTHS, state.spectrumBarWidth || "Medium", function (value) { pick({ spectrumBarWidth: value }); });
         renderSegment("sizes", SIZES, state.lyricsFontSize, function (value) { pick({ lyricsFontSize: value }); });
         renderSegment("families", FAMILIES, state.lyricsFontFamily, function (value) { pick({ lyricsFontFamily: value }); });
+        renderSegment("fontScopes", FONT_SCOPES, state.fontScope || "Lyrics", function (value) { pick({ fontScope: value }); });
         renderSegment("policies", POLICIES, state.backgroundPolicy, function (value) { pick({ backgroundPolicy: value }); });
         renderSortable("homeEntries", ENTRIES, state.homeEntries || [], false, function (next) {
           pick({ homeEntries: next });

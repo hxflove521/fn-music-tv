@@ -7,6 +7,7 @@ import com.fnmusic.tv.core.model.preferences.AppThemeMode
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumBarWidth
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumColorMode
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumStyle
+import com.fnmusic.tv.core.model.preferences.FontScope
 import com.fnmusic.tv.core.model.preferences.SPECTRUM_OPACITY_MAX
 import com.fnmusic.tv.core.model.preferences.SPECTRUM_OPACITY_MIN
 import com.fnmusic.tv.core.model.preferences.HomeEntry
@@ -329,6 +330,7 @@ class ScanConfigServer(
         val spectrumOpacityRaw = fields.optionalInt("spectrumOpacity")
         val spectrumBarWidthRaw = fields.optionalString("spectrumBarWidth")
         val appThemeModeRaw = fields.optionalString("appThemeMode")
+        val fontScopeRaw = fields.optionalString("fontScope")
         val kindRaw = fields.optionalString("backgroundKind")
         val entriesRaw = fields.optionalStringArray("homeEntries")
         val sectionsRaw = fields.optionalStringArray("homeSections")
@@ -364,6 +366,9 @@ class ScanConfigServer(
             },
             appThemeMode = appThemeModeRaw?.let { raw ->
                 AppThemeMode.entries.firstOrNull { it.name == raw } ?: throw InvalidPayload()
+            },
+            fontScope = fontScopeRaw?.let { raw ->
+                FontScope.entries.firstOrNull { it.name == raw } ?: throw InvalidPayload()
             },
             backgroundUrl = backgroundUrl,
             backgroundKind = kindRaw?.let { raw ->
@@ -438,6 +443,7 @@ class ScanConfigServer(
         put("spectrumOpacity", state.spectrumOpacity)
         put("spectrumBarWidth", state.spectrumBarWidth.name)
         put("appThemeMode", state.appThemeMode.name)
+        put("fontScope", state.fontScope.name)
         put("homeEntries", buildJsonArray {
             state.homeEntries.forEach { add(JsonPrimitive(it.name)) }
         })

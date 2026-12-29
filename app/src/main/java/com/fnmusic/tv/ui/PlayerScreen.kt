@@ -5,7 +5,9 @@ import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -61,6 +63,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -71,6 +74,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.key.Key
@@ -1008,7 +1013,20 @@ private fun PlayerMainContent(
                     contentAlignment = Alignment.Center,
                 ) {
                     val discSize = minOf(maxWidth, (maxHeight - 72.dp).coerceAtLeast(160.dp)).coerceAtMost(430.dp)
-                    DiscArtwork(artworkBitmap, placeholder, placeholderAccent, isPlaying, discSize)
+                    val progress = playbackProgress.value
+                    val progressFraction = if (progress.durationMs > 0L) {
+                        (progress.positionMs.toFloat() / progress.durationMs.toFloat()).coerceIn(0f, 1f)
+                    } else {
+                        0f
+                    }
+                    DiscArtwork(
+                        artworkBitmap = artworkBitmap,
+                        placeholder = placeholder,
+                        placeholderAccent = placeholderAccent,
+                        isPlaying = isPlaying,
+                        progressFraction = progressFraction,
+                        size = discSize,
+                    )
                 }
                 PlayerDetails(
                     title = title,
@@ -1492,12 +1510,18 @@ internal fun InitialArtworkPlaceholder(
     }
 }
 
+/** 唱臂停靠、落针外圈与内圈终点的旋转角（绕右上角支点，正角度向唱片内侧摆）。 */
+private const val ARM_PARK_DEGREES = -5f
+private const val ARM_OUTER_GROOVE_DEGREES = 7f
+private const val ARM_INNER_GROOVE_DEGREES = 30f
+
 @Composable
 private fun DiscArtwork(
     artworkBitmap: Bitmap?,
     placeholder: String,
     placeholderAccent: Color,
     isPlaying: Boolean,
+    progressFraction: Float,
     size: androidx.compose.ui.unit.Dp,
 ) {
     val rotation = remember { Animatable(0f) }
@@ -1507,6 +1531,37 @@ private fun DiscArtwork(
             rotation.animateTo(rotation.value + 360f, tween(durationMillis = 24_000, easing = LinearEasing))
         }
     }
+    var armEngaged by remember { mutableStateOf(false) }
+    var needleDown by remember { mutableStateOf(false) }
+    // 播放时先摆臂入唱片再落针；暂停时先抬针再归位
+    LaunchedEffect(isPlaying) {
+        if (isPlaying) {
+            needleDown = false
+            armEngaged = true
+            delay(700)
+            needleDown = true
+        } else {
+            needleDown = false
+            delay(280)
+            armEngaged = false
+        }
+    }
+    val targetAngle = if (armEngaged) {
+        ARM_OUTER_GROOVE_DEGREES +
+            (ARM_INNER_GROOVE_DEGREES - ARM_OUTER_GROOVE_DEGREES) * progressFraction.coerceIn(0f, 1f)
+    } else {
+        ARM_PARK_DEGREES
+    }
+    val armAngle by animateFloatAsState(
+        targetValue = targetAngle,
+        animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+        label = "tonearmAngle",
+    )
+    val armLift by animateFloatAsState(
+        targetValue = if (needleDown) 0f else 1f,
+        animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+        label = "tonearmLift",
+    )
     val recordSize = size * 0.84f
     val labelSize = size * 0.44f
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
@@ -1524,7 +1579,7 @@ private fun DiscArtwork(
                     startAngle = -18f,
                     sweepAngle = 36f,
                     useCenter = false,
-                    topLeft = androidx.compose.ui.geometry.Offset(radius * 0.18f, radius * 0.18f),
+                    topLeft = Offset(radius * 0.18f, radius * 0.18f),
                     size = androidx.compose.ui.geometry.Size(radius * 1.64f, radius * 1.64f),
                     style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
                 )
@@ -1542,18 +1597,64 @@ private fun DiscArtwork(
             Box(Modifier.size(14.dp).background(Color(0xFFCDD4D0), CircleShape))
         }
         Canvas(Modifier.fillMaxSize()) {
-            val pivot = androidx.compose.ui.geometry.Offset(this.size.width * 0.68f, this.size.height * 0.12f)
-            val elbow = androidx.compose.ui.geometry.Offset(this.size.width * 0.72f, this.size.height * 0.35f)
-            val needle = androidx.compose.ui.geometry.Offset(this.size.width * 0.82f, this.size.height * 0.46f)
+            val unit = minOf(this.size.width, this.size.height)
+            val pivot = Offset(this.size.width * 0.92f, this.size.height * 0.08f)
+            val counterY = pivot.y - unit * 0.062f
+            val elbowY = pivot.y + unit * 0.32f
+            val tipY = pivot.y + unit * 0.40f
+            val headX = pivot.x - unit * 0.025f
+
+            // 右侧唱臂支架
+            val rest = Offset(this.size.width * 0.945f, this.size.height * 0.48f)
+            drawCircle(Color(0xFF2A302F), 7.dp.toPx(), rest)
+            drawCircle(Color(0xFF9DA8A4), 3.dp.toPx(), rest)
+
+            rotate(degrees = armAngle, pivot = pivot) {
+                val arm = Path().apply {
+                    moveTo(pivot.x, counterY)
+                    lineTo(pivot.x, elbowY)
+                    quadraticTo(pivot.x - unit * 0.008f, elbowY + unit * 0.045f, headX, tipY)
+                }
+                translate(2.dp.toPx(), (2.5f + 4.5f * armLift).dp.toPx()) {
+                    drawPath(
+                        arm,
+                        Color.Black.copy(alpha = 0.16f + 0.18f * armLift),
+                        style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round),
+                    )
+                }
+                // 后端配重
+                drawLine(
+                    Color(0xFF5B6260),
+                    Offset(pivot.x, counterY - 4.dp.toPx()),
+                    Offset(pivot.x, counterY + 8.dp.toPx()),
+                    11.dp.toPx(),
+                    StrokeCap.Round,
+                )
+                drawLine(
+                    Color(0xFFC7CEC9),
+                    Offset(pivot.x - 1.dp.toPx(), counterY - 3.dp.toPx()),
+                    Offset(pivot.x - 1.dp.toPx(), counterY + 7.dp.toPx()),
+                    3.dp.toPx(),
+                    StrokeCap.Round,
+                )
+                // 唱臂管与高光
+                drawPath(arm, Color(0xFFD9DDD8), style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round))
+                drawLine(
+                    Color.White.copy(alpha = 0.45f),
+                    Offset(pivot.x - 1.dp.toPx(), pivot.y + 6.dp.toPx()),
+                    Offset(pivot.x - 1.dp.toPx(), elbowY),
+                    1.2.dp.toPx(),
+                    StrokeCap.Round,
+                )
+                // 唱头与唱针
+                val head = Offset(headX, tipY)
+                val stylus = head + Offset(9.dp.toPx(), 6.dp.toPx())
+                drawLine(Color(0xFF8CA39E), head, stylus, 7.dp.toPx(), StrokeCap.Round)
+                drawCircle(Color(0xFFE8ECE8), 2.dp.toPx(), stylus)
+            }
             drawCircle(Color(0xFF252B2A), 15.dp.toPx(), pivot)
             drawCircle(Color(0xFFE5E8E3), 9.dp.toPx(), pivot)
-            val arm = Path().apply {
-                moveTo(pivot.x, pivot.y)
-                lineTo(elbow.x, elbow.y)
-                lineTo(needle.x, needle.y)
-            }
-            drawPath(arm, Color(0xFFD9DDD8), style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round))
-            drawLine(Color(0xFF8CA39E), needle, needle + androidx.compose.ui.geometry.Offset(12.dp.toPx(), 7.dp.toPx()), 7.dp.toPx(), StrokeCap.Round)
+            drawCircle(Color(0xFF68726E), 3.dp.toPx(), pivot)
         }
     }
 }

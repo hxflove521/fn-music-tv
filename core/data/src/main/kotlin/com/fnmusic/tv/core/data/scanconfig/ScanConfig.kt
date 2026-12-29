@@ -5,6 +5,7 @@ import com.fnmusic.tv.core.model.preferences.AppThemeMode
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumBarWidth
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumColorMode
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumStyle
+import com.fnmusic.tv.core.model.preferences.FontScope
 import com.fnmusic.tv.core.model.preferences.SPECTRUM_OPACITY_DEFAULT
 import com.fnmusic.tv.core.model.preferences.HomeEntry
 import com.fnmusic.tv.core.model.preferences.HomeSection
@@ -34,6 +35,7 @@ data class ScanConfigState(
     val spectrumOpacity: Int = SPECTRUM_OPACITY_DEFAULT,
     val spectrumBarWidth: AudioSpectrumBarWidth = AudioSpectrumBarWidth.Medium,
     val appThemeMode: AppThemeMode = AppThemeMode.Dark,
+    val fontScope: FontScope = FontScope.Lyrics,
 )
 
 /**
@@ -53,6 +55,7 @@ data class ScanConfigUpdate(
     val spectrumOpacity: Int? = null,
     val spectrumBarWidth: AudioSpectrumBarWidth? = null,
     val appThemeMode: AppThemeMode? = null,
+    val fontScope: FontScope? = null,
     val clearCustomFont: Boolean = false,
     val homeEntries: List<HomeEntry>? = null,
     val homeSections: List<HomeSection>? = null,

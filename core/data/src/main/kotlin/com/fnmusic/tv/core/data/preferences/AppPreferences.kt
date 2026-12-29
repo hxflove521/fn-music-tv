@@ -9,6 +9,7 @@ import com.fnmusic.tv.core.model.preferences.AudioSpectrumBarWidth
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumColorMode
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumStyle
 import com.fnmusic.tv.core.model.preferences.CacheBudget
+import com.fnmusic.tv.core.model.preferences.FontScope
 import com.fnmusic.tv.core.model.preferences.HomeEntry
 import com.fnmusic.tv.core.model.preferences.HomeSection
 import com.fnmusic.tv.core.model.preferences.HomeVisibility
@@ -27,6 +28,7 @@ import com.fnmusic.tv.core.model.preferences.homeVisibilityFromStored
 import com.fnmusic.tv.core.model.preferences.lyricsBackgroundKindFromStored
 import com.fnmusic.tv.core.model.preferences.withDefaultsAppended
 import com.fnmusic.tv.core.model.preferences.lyricsBackgroundPolicyFromStored
+import com.fnmusic.tv.core.model.preferences.fontScopeFromStored
 import com.fnmusic.tv.core.model.preferences.lyricsFontFamilyFromStored
 import com.fnmusic.tv.core.model.preferences.lyricsFontSizeFromStored
 import com.fnmusic.tv.core.model.preferences.playerStyleFromStored
@@ -102,6 +104,11 @@ class AppPreferences(context: Context, private val localStore: LocalStore) {
     fun setLyricsFontFamily(family: LyricsFontFamily) {
         store.edit().putString(LYRICS_FONT_FAMILY, family.name).apply()
         _state.value = _state.value.copy(lyricsFontFamily = family)
+    }
+
+    fun setFontScope(scope: FontScope) {
+        store.edit().putString(FONT_SCOPE, scope.name).apply()
+        _state.value = _state.value.copy(fontScope = scope)
     }
 
     fun setLyricsBackgroundPolicy(policy: LyricsBackgroundPolicy) {
@@ -260,6 +267,7 @@ class AppPreferences(context: Context, private val localStore: LocalStore) {
         return copy(
             lyricsFontSize = lyricsFontSizeFromStored(store.getString(LYRICS_FONT_SIZE, null)),
             lyricsFontFamily = lyricsFontFamilyFromStored(store.getString(LYRICS_FONT_FAMILY, null)),
+            fontScope = fontScopeFromStored(store.getString(FONT_SCOPE, null)),
             lyricsBackgroundUri = backgroundUri,
             lyricsBackgroundUrl = backgroundUrl,
             lyricsBackgroundKind = backgroundKind,
@@ -294,6 +302,7 @@ class AppPreferences(context: Context, private val localStore: LocalStore) {
         private const val PAIRING_PORT = "pairing_port"
         private const val LYRICS_FONT_SIZE = "lyrics_font_size"
         private const val LYRICS_FONT_FAMILY = "lyrics_font_family"
+        private const val FONT_SCOPE = "font_scope"
         private const val LYRICS_BACKGROUND_URI = "lyrics_background_uri"
         private const val LYRICS_BACKGROUND_URL = "lyrics_background_url"
         private const val LYRICS_BACKGROUND_KIND = "lyrics_background_kind"

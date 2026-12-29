@@ -65,6 +65,7 @@ import com.fnmusic.tv.core.model.preferences.AudioSpectrumColorMode
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumStyle
 import com.fnmusic.tv.core.model.preferences.CacheBudget
 import com.fnmusic.tv.core.model.preferences.CacheUsage
+import com.fnmusic.tv.core.model.preferences.FontScope
 import com.fnmusic.tv.core.model.preferences.LyricsBackgroundKind
 import com.fnmusic.tv.core.model.preferences.LyricsBackgroundPolicy
 import com.fnmusic.tv.core.model.preferences.LyricsFontFamily
@@ -79,6 +80,11 @@ private fun appThemeModeLabel(mode: AppThemeMode): String = when (mode) {
     AppThemeMode.System -> "跟随系统"
     AppThemeMode.Light -> "白天"
     AppThemeMode.Dark -> "黑夜"
+}
+
+private fun fontScopeLabel(scope: FontScope): String = when (scope) {
+    FontScope.Lyrics -> "仅歌词"
+    FontScope.WholeApp -> "全应用"
 }
 
 @Composable
@@ -101,6 +107,7 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
     val onlineLyricsFocus = remember { FocusRequester() }
     val lyricsSizeFocuses = remember { List(LyricsFontSize.entries.size) { FocusRequester() } }
     val lyricsFamilyFocuses = remember { List(LyricsFontFamily.entries.size) { FocusRequester() } }
+    val fontScopeFocuses = remember { List(FontScope.entries.size) { FocusRequester() } }
     val backgroundClearFocus = remember { FocusRequester() }
     val backgroundUrlFocus = remember { FocusRequester() }
     val backgroundUrlApplyFocus = remember { FocusRequester() }
@@ -428,7 +435,7 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                                         .width(96.dp)
                                         .focusProperties {
                                             up = lyricsSizeFocuses.first()
-                                            down = fontClearFocus
+                                            down = fontScopeFocuses.first()
                                             left = lyricsFamilyFocuses.getOrNull(index - 1) ?: FocusRequester.Cancel
                                             right = lyricsFamilyFocuses.getOrNull(index + 1) ?: FocusRequester.Cancel
                                         }
@@ -453,7 +460,7 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                                 modifier = Modifier
                                     .width(124.dp)
                                     .focusProperties {
-                                        up = lyricsFamilyFocuses.first()
+                                        up = fontScopeFocuses.first()
                                         down = backgroundUrlFocus
                                         left = FocusRequester.Cancel
                                         right = FocusRequester.Cancel
@@ -479,6 +486,30 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                                 )
                             }
                         }
+                    }
+                }
+                SettingsDivider()
+                SettingsRow(
+                    label = "字体应用范围",
+                    hint = "仅歌词或应用到全应用的所有界面文字",
+                    height = 68.dp,
+                ) {
+                    FontScope.entries.forEachIndexed { index, scope ->
+                        SettingsChoiceButton(
+                            label = fontScopeLabel(scope),
+                            selected = preferences.fontScope == scope,
+                            onClick = { container.appPreferences.setFontScope(scope) },
+                            modifier = Modifier
+                                .width(96.dp)
+                                .focusProperties {
+                                    up = lyricsFamilyFocuses.first()
+                                    down = fontClearFocus
+                                    left = fontScopeFocuses.getOrNull(index - 1) ?: FocusRequester.Cancel
+                                    right = fontScopeFocuses.getOrNull(index + 1) ?: FocusRequester.Cancel
+                                }
+                                .focusRequester(fontScopeFocuses[index])
+                                .semantics { contentDescription = "字体应用范围：${fontScopeLabel(scope)}" },
+                        )
                     }
                 }
                 SettingsDivider()
