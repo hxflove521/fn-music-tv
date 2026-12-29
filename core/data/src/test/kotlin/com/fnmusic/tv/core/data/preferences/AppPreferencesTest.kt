@@ -6,6 +6,7 @@ import com.fnmusic.tv.core.data.local.AppDatabase
 import com.fnmusic.tv.core.data.local.LocalStore
 import com.fnmusic.tv.core.model.PlayerStyle
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumBarWidth
+import com.fnmusic.tv.core.model.preferences.AppThemeMode
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumColorMode
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumStyle
 import com.fnmusic.tv.core.model.preferences.CacheBudget
@@ -227,5 +228,19 @@ class AppPreferencesTest {
         context.getSharedPreferences("app_preferences", Context.MODE_PRIVATE)
             .edit().putString("audio_spectrum_bar_width", "Removed").commit()
         assertEquals(AudioSpectrumBarWidth.Medium, AppPreferences(context, localStore).state.value.spectrumBarWidth)
+    }
+
+    @Test fun `app theme mode persists and falls back for unknown values`() {
+        val preferences = AppPreferences(context, localStore)
+        assertEquals(AppThemeMode.Dark, preferences.state.value.appThemeMode)
+
+        preferences.setAppThemeMode(AppThemeMode.Light)
+        assertEquals(AppThemeMode.Light, AppPreferences(context, localStore).state.value.appThemeMode)
+        preferences.setAppThemeMode(AppThemeMode.System)
+        assertEquals(AppThemeMode.System, AppPreferences(context, localStore).state.value.appThemeMode)
+
+        context.getSharedPreferences("app_preferences", Context.MODE_PRIVATE)
+            .edit().putString("app_theme_mode", "Removed").commit()
+        assertEquals(AppThemeMode.Dark, AppPreferences(context, localStore).state.value.appThemeMode)
     }
 }

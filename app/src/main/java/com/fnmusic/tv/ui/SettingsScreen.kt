@@ -59,6 +59,7 @@ import com.fnmusic.tv.BuildConfig
 import com.fnmusic.tv.R
 import com.fnmusic.tv.core.data.preferences.AppPreferences
 import com.fnmusic.tv.core.model.PlayerStyle
+import com.fnmusic.tv.core.model.preferences.AppThemeMode
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumBarWidth
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumColorMode
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumStyle
@@ -74,10 +75,11 @@ import java.io.File
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 
-private val SettingsPanel = Color(0xFF151A19)
-private val SettingsControl = Color(0xFF292D31)
-private val SettingsDividerColor = Color(0xFF2A302F)
-private val SettingsBorderColor = Color(0xFF303735)
+private fun appThemeModeLabel(mode: AppThemeMode): String = when (mode) {
+    AppThemeMode.System -> "跟随系统"
+    AppThemeMode.Light -> "白天"
+    AppThemeMode.Dark -> "黑夜"
+}
 
 @Composable
 internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
@@ -86,6 +88,7 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
     val pairingPort by container.appPreferences.pairingPort.collectAsStateWithLifecycle()
     val updateState by container.updateController.state.collectAsStateWithLifecycle()
     val scope = LocalLibraryRetainedState.current.scope
+    val themeFocuses = remember { List(AppThemeMode.entries.size) { FocusRequester() } }
     val styleFocuses = remember { List(PlayerStyle.entries.size) { FocusRequester() } }
     val spectrumToggleFocus = remember { FocusRequester() }
     val spectrumStyleFocuses = remember { List(AudioSpectrumStyle.entries.size - 1) { FocusRequester() } }
@@ -140,7 +143,7 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
     }
     LaunchedEffect(Unit) {
         yield()
-        runCatching { styleFocuses.first().requestFocus() }
+        runCatching { themeFocuses[preferences.appThemeMode.ordinal].requestFocus() }
     }
 
     Box(Modifier.fillMaxSize().background(FnColors.Background)) {
@@ -149,14 +152,14 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                 .align(Alignment.TopEnd)
                 .offset(x = 84.dp, y = (-132).dp)
                 .size(280.dp)
-                .background(Color(0xFF141719), CircleShape),
+                .background(FnColors.Decor, CircleShape),
         )
         Box(
             Modifier
                 .align(Alignment.BottomEnd)
                 .offset(x = 70.dp, y = 104.dp)
                 .size(230.dp)
-                .background(Color(0xFF131617), CircleShape),
+                .background(FnColors.Decor.copy(alpha = 0.72f), CircleShape),
         )
 
         Column(
@@ -169,6 +172,33 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
             Spacer(Modifier.height(4.dp))
             Text("播放、歌词外观与系统偏好", color = FnColors.Muted, fontSize = 13.sp, lineHeight = 16.sp)
             Spacer(Modifier.height(18.dp))
+
+            SettingsSection("外观主题", "白天、黑夜或随系统自动切换") {
+                SettingsRow(
+                    label = "主题模式",
+                    hint = "切换后全应用立即生效",
+                    height = 68.dp,
+                ) {
+                    AppThemeMode.entries.forEachIndexed { index, mode ->
+                        SettingsChoiceButton(
+                            label = appThemeModeLabel(mode),
+                            selected = preferences.appThemeMode == mode,
+                            onClick = { container.appPreferences.setAppThemeMode(mode) },
+                            modifier = Modifier
+                                .width(96.dp)
+                                .focusProperties {
+                                    up = FocusRequester.Cancel
+                                    down = styleFocuses.first()
+                                    left = themeFocuses.getOrNull(index - 1) ?: FocusRequester.Cancel
+                                    right = themeFocuses.getOrNull(index + 1) ?: FocusRequester.Cancel
+                                }
+                                .focusRequester(themeFocuses[index])
+                                .semantics { contentDescription = "主题模式：${appThemeModeLabel(mode)}" },
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
 
             SettingsSection("播放", "界面布局与实时音频频谱") {
                 SettingsRow(
@@ -184,6 +214,7 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                             modifier = Modifier
                                 .width(96.dp)
                                 .focusProperties {
+                                    up = themeFocuses.first()
                                     left = styleFocuses.getOrNull(index - 1) ?: FocusRequester.Cancel
                                     right = styleFocuses.getOrNull(index + 1) ?: FocusRequester.Cancel
                                     down = spectrumToggleFocus
@@ -888,8 +919,8 @@ private fun SettingsSection(
     Column(
         Modifier
             .fillMaxWidth()
-            .background(SettingsPanel, RoundedCornerShape(12.dp))
-            .border(0.75.dp, SettingsBorderColor, RoundedCornerShape(12.dp))
+            .background(FnColors.Panel, RoundedCornerShape(12.dp))
+            .border(0.75.dp, FnColors.Border, RoundedCornerShape(12.dp))
             .padding(horizontal = 22.dp, vertical = 8.dp),
     ) {
         Column(
@@ -956,12 +987,12 @@ private fun SettingsRow(
 
 @Composable
 private fun SettingsDivider() {
-    Box(Modifier.fillMaxWidth().height(0.5.dp).background(SettingsDividerColor))
+    Box(Modifier.fillMaxWidth().height(0.5.dp).background(FnColors.Divider))
 }
 
 @Composable
 private fun AboutDivider() {
-    Box(Modifier.width(0.5.dp).height(82.dp).background(SettingsDividerColor))
+    Box(Modifier.width(0.5.dp).height(82.dp).background(FnColors.Divider))
 }
 
 @Composable
@@ -996,18 +1027,18 @@ private fun SettingsChoiceButton(
         shape = ButtonDefaults.shape(shape, shape, shape, shape, shape),
         scale = ButtonDefaults.scale(focusedScale = 1.025f),
         colors = ButtonDefaults.colors(
-            containerColor = if (selected) Color(0xFF4B3936) else SettingsControl,
+            containerColor = if (selected) FnColors.Selected else FnColors.Control,
             contentColor = FnColors.Text,
-            focusedContainerColor = if (selected) Color(0xFF513B37) else FnColors.FocusFill,
+            focusedContainerColor = if (selected) FnColors.SelectedFocused else FnColors.FocusFill,
             focusedContentColor = FnColors.Text,
             pressedContainerColor = FnColors.FocusFill,
             pressedContentColor = FnColors.Text,
-            disabledContainerColor = Color(0xFF202427),
+            disabledContainerColor = FnColors.Disabled,
             disabledContentColor = FnColors.Muted.copy(alpha = 0.55f),
         ),
         border = ButtonDefaults.border(
             border = Border(
-                BorderStroke(if (selected) 1.5.dp else 0.5.dp, if (selected) FnColors.Coral else Color(0xFF454B4D)),
+                BorderStroke(if (selected) 1.5.dp else 0.5.dp, if (selected) FnColors.Coral else FnColors.Border),
                 shape = shape,
             ),
             focusedBorder = Border(BorderStroke(1.5.dp, FnColors.Coral), shape = shape),
@@ -1037,17 +1068,17 @@ private fun SettingsActionButton(
         shape = ButtonDefaults.shape(shape, shape, shape, shape, shape),
         scale = ButtonDefaults.scale(focusedScale = 1.025f),
         colors = ButtonDefaults.colors(
-            containerColor = SettingsControl,
+            containerColor = FnColors.Control,
             contentColor = FnColors.Text,
             focusedContainerColor = FnColors.Coral,
             focusedContentColor = FnColors.Text,
             pressedContainerColor = FnColors.Coral,
             pressedContentColor = FnColors.Text,
-            disabledContainerColor = Color(0xFF24282B),
+            disabledContainerColor = FnColors.Disabled,
             disabledContentColor = FnColors.Muted,
         ),
         border = ButtonDefaults.border(
-            border = Border(BorderStroke(0.5.dp, Color(0xFF454B4D)), shape = shape),
+            border = Border(BorderStroke(0.5.dp, FnColors.Border), shape = shape),
             focusedBorder = Border(BorderStroke(1.5.dp, FnColors.Coral), shape = shape),
             pressedBorder = Border(BorderStroke(1.5.dp, FnColors.Coral), shape = shape),
         ),
@@ -1075,10 +1106,10 @@ internal fun SettingsCheckbox(
             .width(166.dp)
             .height(34.dp)
             .onFocusChanged { focused = it.isFocused }
-            .background(SettingsControl, RoundedCornerShape(5.dp))
+            .background(FnColors.Control, RoundedCornerShape(5.dp))
             .border(
                 if (focused) 1.5.dp else 0.5.dp,
-                if (focused) FnColors.Coral else Color(0xFF454B4D),
+                if (focused) FnColors.Coral else FnColors.Border,
                 RoundedCornerShape(5.dp),
             )
             .toggleable(
@@ -1099,7 +1130,7 @@ internal fun SettingsCheckbox(
             contentAlignment = Alignment.Center,
         ) {
             if (selected) {
-                Text("✓", color = Color(0xFF17201E), fontSize = 12.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold)
+                Text("✓", color = FnColors.CheckText, fontSize = 12.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
         Text(label, fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)

@@ -20,6 +20,9 @@ enum class LyricsFontFamily { System, Sans, Serif, Custom }
 /** 播放器音频频谱样式；[Off] 表示关闭频谱显示。 */
 enum class AudioSpectrumStyle { Off, Bars, Dots, Wave, Radial }
 
+/** 应用主题；[System] 跟随系统昼夜，[Dark] 固定黑夜，[Light] 固定白天。 */
+enum class AppThemeMode { System, Light, Dark }
+
 /** 频谱配色；[Theme] 跟随封面主题色，[Dynamic] 按频段与能量显示彩色。 */
 enum class AudioSpectrumColorMode { Theme, Dynamic }
 
@@ -73,6 +76,7 @@ data class AppPreferencesState(
     val spectrumColorMode: AudioSpectrumColorMode = AudioSpectrumColorMode.Dynamic,
     val spectrumOpacity: Int = SPECTRUM_OPACITY_DEFAULT,
     val spectrumBarWidth: AudioSpectrumBarWidth = AudioSpectrumBarWidth.Medium,
+    val appThemeMode: AppThemeMode = AppThemeMode.Dark,
     val homeVisibility: HomeVisibility = HomeVisibility(),
 )
 
@@ -116,6 +120,10 @@ fun spectrumOpacityFromStored(raw: Int?): Int =
 fun audioSpectrumBarWidthFromStored(raw: String?): AudioSpectrumBarWidth =
     raw?.let { stored -> AudioSpectrumBarWidth.entries.firstOrNull { it.name == stored } }
         ?: AudioSpectrumBarWidth.Medium
+
+fun appThemeModeFromStored(raw: String?): AppThemeMode =
+    raw?.let { stored -> AppThemeMode.entries.firstOrNull { it.name == stored } }
+        ?: AppThemeMode.Dark
 
 fun homeVisibilityFromStored(entriesRaw: String?, sectionsRaw: String?): HomeVisibility = HomeVisibility(
     entries = homeEntriesFromStored(entriesRaw),

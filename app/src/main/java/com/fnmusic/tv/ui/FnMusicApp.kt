@@ -1,6 +1,7 @@
 package com.fnmusic.tv.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
@@ -88,6 +89,7 @@ import com.fnmusic.tv.core.data.server.ConnectionResolver
 import com.fnmusic.tv.core.data.server.ServerUrlNormalizer
 import com.fnmusic.tv.core.data.server.ServerUrlResult
 import com.fnmusic.tv.core.model.AppError
+import com.fnmusic.tv.core.model.preferences.AppThemeMode
 import com.fnmusic.tv.core.model.AppException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -98,7 +100,14 @@ internal fun FnMusicApp(container: AppUiDependencies, onExitApplication: () -> U
     val playback by container.playbackController.state.collectAsStateWithLifecycle()
     val updateState by container.updateController.state.collectAsStateWithLifecycle()
     val pairingPort by container.appPreferences.pairingPort.collectAsStateWithLifecycle()
-    FnMusicTheme {
+    val preferences by container.appPreferences.state.collectAsStateWithLifecycle()
+    val systemDarkTheme = isSystemInDarkTheme()
+    val darkTheme = when (preferences.appThemeMode) {
+        AppThemeMode.System -> systemDarkTheme
+        AppThemeMode.Dark -> true
+        AppThemeMode.Light -> false
+    }
+    FnMusicTheme(darkTheme = darkTheme) {
         Box(Modifier.fillMaxSize().background(FnColors.Background)) {
             when (val current = session) {
                 SessionState.Loading -> BrandLoading()
@@ -909,7 +918,7 @@ internal fun TvTextField(
                     }
                 }
                 .background(FnColors.Surface, RoundedCornerShape(6.dp))
-                .border(if (focused) 3.dp else 1.dp, if (focused) FnColors.Coral else Color(0xFF454A50), RoundedCornerShape(6.dp)),
+                .border(if (focused) 3.dp else 1.dp, if (focused) FnColors.Coral else FnColors.Border, RoundedCornerShape(6.dp)),
             readOnly = !editing,
             textStyle = TextStyle(color = FnColors.Text, fontSize = 22.sp),
             cursorBrush = SolidColor(FnColors.Coral),
@@ -959,7 +968,7 @@ private fun LoginCheckbox(
             .background(FnColors.Surface, RoundedCornerShape(6.dp))
             .border(
                 if (focused) 3.dp else 1.dp,
-                if (focused) FnColors.Coral else Color(0xFF454A50),
+                if (focused) FnColors.Coral else FnColors.Border,
                 RoundedCornerShape(6.dp),
             )
             .focusable()
@@ -979,7 +988,7 @@ private fun LoginCheckbox(
                 .border(2.dp, if (selected) FnColors.Warning else FnColors.Muted, RoundedCornerShape(3.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            if (selected) Text("✓", color = Color(0xFF17201E), fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            if (selected) Text("✓", color = FnColors.CheckText, fontSize = 19.sp, fontWeight = FontWeight.Bold)
         }
         Text(label, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
@@ -1004,16 +1013,16 @@ internal fun LoginActionButton(
             }
             .background(
                 when {
-                    !enabled -> Color(0xFF292A2F)
-                    focused -> Color(0xFF4A464F)
+                    !enabled -> FnColors.Disabled
+                    focused -> FnColors.ButtonFocused
                     selected -> FnColors.FocusFill
-                    else -> Color(0xFF414047)
+                    else -> FnColors.Button
                 },
                 shape,
             )
             .border(
                 width = if (focused) 3.dp else 1.dp,
-                color = if (focused) FnColors.Coral else Color(0xFF454A50),
+                color = if (focused) FnColors.Coral else FnColors.Border,
                 shape = shape,
             )
             .onPreviewKeyEvent { event ->

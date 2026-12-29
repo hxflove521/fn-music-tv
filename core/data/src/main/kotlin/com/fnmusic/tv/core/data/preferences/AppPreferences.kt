@@ -4,6 +4,7 @@ import android.content.Context
 import com.fnmusic.tv.core.data.local.LocalStore
 import com.fnmusic.tv.core.model.PlayerStyle
 import com.fnmusic.tv.core.model.preferences.AppPreferencesState
+import com.fnmusic.tv.core.model.preferences.AppThemeMode
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumBarWidth
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumColorMode
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumStyle
@@ -15,6 +16,7 @@ import com.fnmusic.tv.core.model.preferences.LyricsBackgroundKind
 import com.fnmusic.tv.core.model.preferences.LyricsBackgroundPolicy
 import com.fnmusic.tv.core.model.preferences.LyricsFontFamily
 import com.fnmusic.tv.core.model.preferences.LyricsFontSize
+import com.fnmusic.tv.core.model.preferences.appThemeModeFromStored
 import com.fnmusic.tv.core.model.preferences.audioSpectrumBarWidthFromStored
 import com.fnmusic.tv.core.model.preferences.audioSpectrumColorModeFromStored
 import com.fnmusic.tv.core.model.preferences.audioSpectrumStyleFromStored
@@ -126,6 +128,11 @@ class AppPreferences(context: Context, private val localStore: LocalStore) {
     fun setSpectrumBarWidth(width: AudioSpectrumBarWidth) {
         store.edit().putString(AUDIO_SPECTRUM_BAR_WIDTH, width.name).apply()
         _state.value = _state.value.copy(spectrumBarWidth = width)
+    }
+
+    fun setAppThemeMode(mode: AppThemeMode) {
+        store.edit().putString(APP_THEME_MODE, mode.name).apply()
+        _state.value = _state.value.copy(appThemeMode = mode)
     }
 
     /**
@@ -269,6 +276,7 @@ class AppPreferences(context: Context, private val localStore: LocalStore) {
             spectrumBarWidth = audioSpectrumBarWidthFromStored(
                 store.getString(AUDIO_SPECTRUM_BAR_WIDTH, null),
             ),
+            appThemeMode = appThemeModeFromStored(store.getString(APP_THEME_MODE, null)),
             homeVisibility = homeVisibility,
         )
     }
@@ -294,6 +302,7 @@ class AppPreferences(context: Context, private val localStore: LocalStore) {
         private const val AUDIO_SPECTRUM_COLOR_MODE = "audio_spectrum_color_mode"
         private const val AUDIO_SPECTRUM_OPACITY = "audio_spectrum_opacity"
         private const val AUDIO_SPECTRUM_BAR_WIDTH = "audio_spectrum_bar_width"
+        private const val APP_THEME_MODE = "app_theme_mode"
         private const val LEGACY_LYRICS_VIDEO_URI = "lyrics_video_uri"
         private const val LEGACY_LYRICS_VIDEO_URL = "lyrics_video_url"
         private const val HOME_ENTRIES = "home_visible_entries"

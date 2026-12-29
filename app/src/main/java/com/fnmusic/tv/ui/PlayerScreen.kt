@@ -132,6 +132,20 @@ import kotlin.math.pow
 import kotlin.math.sqrt
 import kotlin.random.Random
 
+/**
+ * 播放页始终叠加在封面与动态氛围之上，文字与控件沿用深色画布的浅色语义，
+ * 不随应用白天/黑夜主题翻转，保证任意主题下歌词与按钮都清晰可读。
+ */
+private object PlayerColors {
+    val Background = Color(0xFF101214)
+    val Text = Color(0xFFF4F2EC)
+    val Muted = Color(0xFFA9ADB4)
+    val Control = Color(0xFF292D31)
+    val Border = Color(0xFF454B4D)
+    val Selected = Color(0xFF4B3936)
+    val SelectedFocused = Color(0xFF513B37)
+}
+
 private data class PlayerArtworkDecodeRequest(
     val key: PlayerArtworkKey,
     val bytes: ByteArray,
@@ -346,7 +360,7 @@ internal fun ImmersivePlayer(
     }
     Box(
         Modifier.fillMaxSize()
-            .background(FnColors.Background)
+            .background(PlayerColors.Background)
             .focusRequester(playerFocus)
             .dismissPlayerChromeOnBack(
                 chromeVisible = controlsVisible || queueVisible || stylePickerVisible,
@@ -613,8 +627,8 @@ private fun PlayerBackdrop(targetColor: Color, modifier: Modifier = Modifier) {
     }
     val animatedColor = androidx.compose.ui.graphics.lerp(fromColor, toColor, progress.value)
     Canvas(modifier) {
-        val centerColor = androidx.compose.ui.graphics.lerp(animatedColor, FnColors.Background, 0.58f)
-        val rightColor = androidx.compose.ui.graphics.lerp(animatedColor, FnColors.Background, 0.65f)
+        val centerColor = androidx.compose.ui.graphics.lerp(animatedColor, PlayerColors.Background, 0.58f)
+        val rightColor = androidx.compose.ui.graphics.lerp(animatedColor, PlayerColors.Background, 0.65f)
         drawRect(
             brush = Brush.horizontalGradient(
                 0f to animatedColor,
@@ -650,7 +664,7 @@ private fun PlayerPosterBackdrop(targetColor: Color, modifier: Modifier = Modifi
         drawRect(
             brush = Brush.horizontalGradient(
                 0f to animatedColor,
-                1f to androidx.compose.ui.graphics.lerp(animatedColor, FnColors.Background, 0.05f),
+                1f to androidx.compose.ui.graphics.lerp(animatedColor, PlayerColors.Background, 0.05f),
             ),
         )
     }
@@ -756,7 +770,7 @@ private fun PlayerMainContent(
                                 0f to posterPanelColor,
                                 1f to androidx.compose.ui.graphics.lerp(
                                     posterPanelColor,
-                                    FnColors.Background,
+                                    PlayerColors.Background,
                                     0.10f,
                                 ),
                             ),
@@ -946,7 +960,7 @@ private fun PlayerLyricsLayout(stage: PlayerStage) {
                     Spacer(Modifier.height(4.dp))
                     Text(
                         stage.artist.ifBlank { "未知演唱者" },
-                        color = FnColors.Muted,
+                        color = PlayerColors.Muted,
                         fontSize = 14.sp,
                         lineHeight = 17.sp,
                         maxLines = 1,
@@ -1117,7 +1131,7 @@ private fun PlayerDetails(
         Spacer(Modifier.height(4.dp))
         Text(
             artist.ifBlank { "未知演唱者" },
-            color = FnColors.Muted,
+            color = PlayerColors.Muted,
             fontSize = if (poster) 16.sp else 20.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -1225,7 +1239,7 @@ internal fun PlayerStatusRetryButton(
 
 @Composable
 private fun AudioFormatBadge(audioFormat: String, poster: Boolean) {
-    val color = FnColors.Text.copy(alpha = 0.72f)
+    val color = PlayerColors.Text.copy(alpha = 0.72f)
     Box(
         Modifier.border(1.dp, color, RoundedCornerShape(2.dp))
             .padding(horizontal = if (poster) 5.dp else 6.dp, vertical = 2.dp),
@@ -1244,11 +1258,11 @@ private fun AudioFormatBadge(audioFormat: String, poster: Boolean) {
 
 @Composable
 private fun PlayerArtworkPlaceholder(text: String, accent: Color, modifier: Modifier, shape: Shape) {
-    val background = androidx.compose.ui.graphics.lerp(accent, FnColors.Background, 0.58f)
+    val background = androidx.compose.ui.graphics.lerp(accent, PlayerColors.Background, 0.58f)
     Box(modifier.clip(shape).background(background), contentAlignment = Alignment.Center) {
         Text(
             text.take(1).ifBlank { "音" },
-            color = FnColors.Text.copy(alpha = 0.9f),
+            color = PlayerColors.Text.copy(alpha = 0.9f),
             fontSize = 64.sp,
             fontWeight = FontWeight.Bold,
         )
@@ -1262,7 +1276,7 @@ internal fun InitialArtworkPlaceholder(
     modifier: Modifier,
     shape: Shape,
 ) {
-    val background = androidx.compose.ui.graphics.lerp(accent, FnColors.Background, 0.76f)
+    val background = androidx.compose.ui.graphics.lerp(accent, PlayerColors.Background, 0.76f)
     BoxWithConstraints(
         modifier = modifier.clip(shape).background(background),
         contentAlignment = Alignment.Center,
@@ -1395,7 +1409,7 @@ internal fun TvLyrics(
                 val currentPosition = remember { { positionState.value } }
                 androidx.compose.runtime.CompositionLocalProvider(
                     androidx.compose.material3.LocalTextStyle provides TextStyle(
-                        color = FnColors.Text,
+                        color = PlayerColors.Text,
                         fontSize = ((if (poster) 20f else 23f) * scale).sp,
                         lineHeight = ((if (poster) 24f else 27f) * scale).sp,
                         fontFamily = fontFamily,
@@ -1409,20 +1423,20 @@ internal fun TvLyrics(
                         onLinePressed = {},
                         modifier = Modifier.fillMaxSize().focusProperties { canFocus = false },
                         normalLineTextStyle = TextStyle(
-                            color = FnColors.Text,
+                            color = PlayerColors.Text,
                             fontSize = ((if (poster) 24f else 27f) * scale).sp,
                             lineHeight = ((if (poster) 29f else 32f) * scale).sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = fontFamily,
                         ),
                         accompanimentLineTextStyle = TextStyle(
-                            color = FnColors.Text,
+                            color = PlayerColors.Text,
                             fontSize = ((if (poster) 19f else 21f) * scale).sp,
                             lineHeight = ((if (poster) 23f else 25f) * scale).sp,
                             fontWeight = FontWeight.SemiBold,
                             fontFamily = fontFamily,
                         ),
-                        textColor = FnColors.Text,
+                        textColor = PlayerColors.Text,
                         blendMode = BlendMode.SrcOver,
                         useBlurEffect = false,
                         showTranslation = true,
@@ -1447,19 +1461,19 @@ internal fun TvLyrics(
             )
             loading -> Text(
                 "歌词加载中",
-                color = FnColors.Text.copy(alpha = 0.4f),
+                color = PlayerColors.Text.copy(alpha = 0.4f),
                 fontSize = ((if (poster) 20f else 26f) * scale).sp,
                 fontFamily = fontFamily,
             )
             failed -> Text(
                 "歌词暂时无法加载",
-                color = FnColors.Text.copy(alpha = 0.4f),
+                color = PlayerColors.Text.copy(alpha = 0.4f),
                 fontSize = ((if (poster) 20f else 26f) * scale).sp,
                 fontFamily = fontFamily,
             )
             else -> Text(
                 "纯音乐或暂无歌词",
-                color = FnColors.Text.copy(alpha = 0.4f),
+                color = PlayerColors.Text.copy(alpha = 0.4f),
                 fontSize = ((if (poster) 20f else 26f) * scale).sp,
                 fontFamily = fontFamily,
             )
@@ -1603,11 +1617,11 @@ internal fun PlaybackQueueOverlay(
                             scale = ButtonDefaults.scale(focusedScale = 1f),
                             colors = ButtonDefaults.colors(
                                 containerColor = if (item.isCurrent) Color.White.copy(alpha = 0.055f) else Color.Transparent,
-                                contentColor = FnColors.Text,
+                                contentColor = PlayerColors.Text,
                                 focusedContainerColor = Color.White.copy(alpha = 0.075f),
-                                focusedContentColor = FnColors.Text,
+                                focusedContentColor = PlayerColors.Text,
                                 pressedContainerColor = Color.White.copy(alpha = 0.10f),
-                                pressedContentColor = FnColors.Text,
+                                pressedContentColor = PlayerColors.Text,
                             ),
                             border = ButtonDefaults.border(
                                 border = Border(
@@ -1628,7 +1642,7 @@ internal fun PlaybackQueueOverlay(
                             ) {
                             Text(
                                 "${index + 1}",
-                                color = FnColors.Muted,
+                                color = PlayerColors.Muted,
                                 fontSize = 13.sp,
                                 lineHeight = 16.sp,
                                 modifier = Modifier.width(30.dp),
@@ -1646,7 +1660,7 @@ internal fun PlaybackQueueOverlay(
                                 )
                                 Text(
                                     item.artist.ifBlank { "未知演唱者" },
-                                    color = FnColors.Muted,
+                                    color = PlayerColors.Muted,
                                     fontSize = 12.sp,
                                     lineHeight = 15.sp,
                                     maxLines = 1,
@@ -1688,7 +1702,7 @@ internal fun PlaybackQueueOverlay(
                             scale = ButtonDefaults.scale(focusedScale = 1f),
                             colors = ButtonDefaults.colors(
                                 containerColor = Color.Transparent,
-                                contentColor = FnColors.Muted.copy(alpha = 0.82f),
+                                contentColor = PlayerColors.Muted.copy(alpha = 0.82f),
                                 focusedContainerColor = Color.White.copy(alpha = 0.10f),
                                 focusedContentColor = FnColors.Coral,
                                 pressedContainerColor = Color.White.copy(alpha = 0.14f),
@@ -2061,12 +2075,12 @@ private fun PlayerSideActionButton(
                 contentColor = when {
                     selected -> Color(0xFFFF3B4D)
                     emphasized -> Color(0xFFF0D9D1)
-                    else -> FnColors.Text
+                    else -> PlayerColors.Text
                 },
                 focusedContainerColor = if (selected) Color(0xFFF8F3EE) else FnColors.Coral,
-                focusedContentColor = if (selected) Color(0xFFFF3B4D) else FnColors.Background,
+                focusedContentColor = if (selected) Color(0xFFFF3B4D) else PlayerColors.Background,
                 pressedContainerColor = if (selected) Color(0xFFEDE7E2) else FnColors.Coral,
-                pressedContentColor = if (selected) Color(0xFFFF3B4D) else FnColors.Background,
+                pressedContentColor = if (selected) Color(0xFFFF3B4D) else PlayerColors.Background,
             ),
             contentPadding = PaddingValues(0.dp),
         ) {
@@ -2246,7 +2260,7 @@ private fun PlayerStylePicker(
                 .padding(horizontal = 18.dp, vertical = 13.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("播放样式", color = FnColors.Muted, fontSize = 11.sp, lineHeight = 13.sp)
+            Text("播放样式", color = PlayerColors.Muted, fontSize = 11.sp, lineHeight = 13.sp)
             Spacer(Modifier.height(9.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 styles.forEachIndexed { index, style ->
@@ -2273,18 +2287,18 @@ private fun PlayerStylePicker(
                         shape = ButtonDefaults.shape(shape, shape, shape, shape, shape),
                         scale = ButtonDefaults.scale(focusedScale = 1.05f),
                         colors = ButtonDefaults.colors(
-                            containerColor = if (selected) Color(0xFF4B3936) else Color(0xFF292D31),
-                            contentColor = FnColors.Text,
+                            containerColor = if (selected) PlayerColors.Selected else PlayerColors.Control,
+                            contentColor = PlayerColors.Text,
                             focusedContainerColor = FnColors.Coral,
-                            focusedContentColor = FnColors.Background,
+                            focusedContentColor = FnColors.CheckText,
                             pressedContainerColor = FnColors.Coral,
-                            pressedContentColor = FnColors.Background,
+                            pressedContentColor = FnColors.CheckText,
                         ),
                         border = ButtonDefaults.border(
                             border = Border(
                                 BorderStroke(
                                     if (selected) 1.5.dp else 0.5.dp,
-                                    if (selected) FnColors.Coral else Color(0xFF454B4D),
+                                    if (selected) FnColors.Coral else PlayerColors.Border,
                                 ),
                                 shape = shape,
                             ),
@@ -2306,7 +2320,7 @@ private fun PlayerStylePicker(
                 }
             }
             Spacer(Modifier.height(11.dp))
-            Text("音频频谱", color = FnColors.Muted, fontSize = 11.sp, lineHeight = 13.sp)
+            Text("音频频谱", color = PlayerColors.Muted, fontSize = 11.sp, lineHeight = 13.sp)
             Spacer(Modifier.height(9.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 spectra.forEachIndexed { index, style ->
@@ -2333,18 +2347,18 @@ private fun PlayerStylePicker(
                         shape = ButtonDefaults.shape(shape, shape, shape, shape, shape),
                         scale = ButtonDefaults.scale(focusedScale = 1.05f),
                         colors = ButtonDefaults.colors(
-                            containerColor = if (selected) Color(0xFF4B3936) else Color(0xFF292D31),
-                            contentColor = FnColors.Text,
+                            containerColor = if (selected) PlayerColors.Selected else PlayerColors.Control,
+                            contentColor = PlayerColors.Text,
                             focusedContainerColor = FnColors.Coral,
-                            focusedContentColor = FnColors.Background,
+                            focusedContentColor = FnColors.CheckText,
                             pressedContainerColor = FnColors.Coral,
-                            pressedContentColor = FnColors.Background,
+                            pressedContentColor = FnColors.CheckText,
                         ),
                         border = ButtonDefaults.border(
                             border = Border(
                                 BorderStroke(
                                     if (selected) 1.5.dp else 0.5.dp,
-                                    if (selected) FnColors.Coral else Color(0xFF454B4D),
+                                    if (selected) FnColors.Coral else PlayerColors.Border,
                                 ),
                                 shape = shape,
                             ),
@@ -2366,7 +2380,7 @@ private fun PlayerStylePicker(
                 }
             }
             Spacer(Modifier.height(11.dp))
-            Text("柱粗细", color = FnColors.Muted, fontSize = 11.sp, lineHeight = 13.sp)
+            Text("柱粗细", color = PlayerColors.Muted, fontSize = 11.sp, lineHeight = 13.sp)
             Spacer(Modifier.height(9.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 barWidths.forEachIndexed { index, width ->
@@ -2393,18 +2407,18 @@ private fun PlayerStylePicker(
                         shape = ButtonDefaults.shape(shape, shape, shape, shape, shape),
                         scale = ButtonDefaults.scale(focusedScale = 1.05f),
                         colors = ButtonDefaults.colors(
-                            containerColor = if (selected) Color(0xFF4B3936) else Color(0xFF292D31),
-                            contentColor = FnColors.Text,
+                            containerColor = if (selected) PlayerColors.Selected else PlayerColors.Control,
+                            contentColor = PlayerColors.Text,
                             focusedContainerColor = FnColors.Coral,
-                            focusedContentColor = FnColors.Background,
+                            focusedContentColor = FnColors.CheckText,
                             pressedContainerColor = FnColors.Coral,
-                            pressedContentColor = FnColors.Background,
+                            pressedContentColor = FnColors.CheckText,
                         ),
                         border = ButtonDefaults.border(
                             border = Border(
                                 BorderStroke(
                                     if (selected) 1.5.dp else 0.5.dp,
-                                    if (selected) FnColors.Coral else Color(0xFF454B4D),
+                                    if (selected) FnColors.Coral else PlayerColors.Border,
                                 ),
                                 shape = shape,
                             ),
@@ -2491,14 +2505,14 @@ private fun PlayerTransportButton(
                 .semantics { contentDescription = description },
             scale = ButtonDefaults.scale(focusedScale = 1.1f),
             colors = ButtonDefaults.colors(
-                containerColor = if (emphasized) FnColors.Text else Color.Transparent,
-                contentColor = if (emphasized) FnColors.Background else FnColors.Text,
+                containerColor = if (emphasized) PlayerColors.Text else Color.Transparent,
+                contentColor = if (emphasized) FnColors.CheckText else PlayerColors.Text,
                 focusedContainerColor = FnColors.Coral,
-                focusedContentColor = FnColors.Background,
+                focusedContentColor = FnColors.CheckText,
                 pressedContainerColor = FnColors.Coral,
-                pressedContentColor = FnColors.Background,
+                pressedContentColor = FnColors.CheckText,
                 disabledContainerColor = Color.Transparent,
-                disabledContentColor = FnColors.Muted.copy(alpha = 0.45f),
+                disabledContentColor = PlayerColors.Muted.copy(alpha = 0.45f),
             ),
             contentPadding = PaddingValues(0.dp),
         ) {
@@ -2688,7 +2702,7 @@ private fun toneMapPosterColor(source: OklabColor): Color {
     )
     var surface = oklabToColor(mapped)
     while (
-        colorContrastRatio(FnColors.Text, surface) < POSTER_TEXT_CONTRAST &&
+        colorContrastRatio(PlayerColors.Text, surface) < POSTER_TEXT_CONTRAST &&
         mapped.lightness > POSTER_MIN_LIGHTNESS
     ) {
         mapped = mapped.copy(

@@ -62,6 +62,13 @@ internal val SCAN_CONFIG_PAGE_HTML: String = """
     <p class="status" id="status">正在连接电视…</p>
 
     <div class="group">
+    <h2>外观主题</h2>
+    <p class="label">主题模式</p>
+    <div class="seg" id="appThemes"></div>
+    <p class="hint">「跟随系统」随电视系统昼夜自动切换；也可固定白天或黑夜。</p>
+    </div>
+
+    <div class="group">
     <h2>播放与频谱</h2>
     <p class="label">播放界面</p>
     <div class="seg" id="styles"></div>
@@ -152,6 +159,7 @@ internal val SCAN_CONFIG_PAGE_HTML: String = """
       var remaining = 0;
       var state = null;
 
+      var THEMES = [["System", "跟随系统"], ["Light", "白天"], ["Dark", "黑夜"]];
       var STYLES = [["Cover", "CD 转盘"], ["Poster", "大海报"], ["Lyrics", "全屏歌词"]];
       var SPECTRA = [["Off", "关闭"], ["Bars", "律动柱"], ["Dots", "点阵"], ["Wave", "流动波"], ["Radial", "环形光环"]];
       var SPECTRUM_COLORS = [["Theme", "主题色"], ["Dynamic", "动态彩色"]];
@@ -284,6 +292,7 @@ internal val SCAN_CONFIG_PAGE_HTML: String = """
 
       function renderSegments() {
         if (!state) return;
+        renderSegment("appThemes", THEMES, state.appThemeMode || "Dark", function (value) { pick({ appThemeMode: value }); });
         renderSegment("styles", STYLES, state.playerStyle, function (value) { pick({ playerStyle: value }); });
         renderSegment("spectra", SPECTRA, state.spectrumStyle, function (value) { pick({ spectrumStyle: value }); });
         renderSegment("spectrumColors", SPECTRUM_COLORS, state.spectrumColorMode, function (value) { pick({ spectrumColorMode: value }); });

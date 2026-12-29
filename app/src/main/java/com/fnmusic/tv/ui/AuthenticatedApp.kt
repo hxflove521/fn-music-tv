@@ -405,7 +405,7 @@ private fun SegmentedLibraryTabs(
     Row(
         modifier = Modifier
             .size(width = 162.dp, height = 49.dp)
-            .background(Color(0xFF171B1D), containerShape)
+            .background(FnColors.Surface, containerShape)
             .border(0.5.dp, Color.White.copy(alpha = 0.12f), containerShape)
             .padding(3.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -454,11 +454,11 @@ private fun LibraryTab(
         scale = ButtonDefaults.scale(focusedScale = 1.025f),
         colors = ButtonDefaults.colors(
             containerColor = if (selected) FnColors.Coral else Color.Transparent,
-            contentColor = if (selected) FnColors.Background else Color(0xFFADB0B6),
-            focusedContainerColor = if (selected) Color(0xFFFF866D) else FnColors.FocusFill,
-            focusedContentColor = if (selected) FnColors.Background else FnColors.Text,
+            contentColor = if (selected) FnColors.CheckText else FnColors.Muted,
+            focusedContainerColor = if (selected) FnColors.Coral else FnColors.FocusFill,
+            focusedContentColor = if (selected) FnColors.CheckText else FnColors.Text,
             pressedContainerColor = FnColors.Coral,
-            pressedContentColor = FnColors.Background,
+            pressedContentColor = FnColors.CheckText,
         ),
         border = ButtonDefaults.border(
             border = Border(BorderStroke(0.dp, Color.Transparent), shape = shape),
@@ -492,15 +492,15 @@ internal fun NowPlayingPill(
         shape = ButtonDefaults.shape(shape, shape, shape, shape, shape),
         scale = ButtonDefaults.scale(focusedScale = 1.04f),
         colors = ButtonDefaults.colors(
-            containerColor = Color(0xFF232827),
+            containerColor = FnColors.Surface,
             contentColor = FnColors.Text,
-            focusedContainerColor = Color(0xFF343A38),
+            focusedContainerColor = FnColors.FocusFill,
             focusedContentColor = FnColors.Text,
-            pressedContainerColor = Color(0xFF3B413F),
+            pressedContainerColor = FnColors.FocusFill,
             pressedContentColor = FnColors.Text,
         ),
         border = ButtonDefaults.border(
-            border = Border(BorderStroke(0.5.dp, Color(0xFF454C49)), shape = shape),
+            border = Border(BorderStroke(0.5.dp, FnColors.Border), shape = shape),
             focusedBorder = Border(BorderStroke(1.5.dp, FnColors.Coral), shape = shape),
             pressedBorder = Border(BorderStroke(1.5.dp, FnColors.Coral), shape = shape),
         ),
@@ -527,7 +527,7 @@ internal fun NowPlayingPill(
                     Spacer(Modifier.width(3.5.dp))
                     Text(
                         if (playback.isPlaying) "正在播放" else "已暂停",
-                        color = Color(0xFFB7BBB7),
+                        color = FnColors.Muted,
                         fontSize = 9.sp,
                         lineHeight = 9.sp,
                         style = TextStyle(
@@ -554,7 +554,7 @@ internal fun NowPlayingPill(
                         Spacer(Modifier.width(4.5.dp))
                         Text(
                             playback.artist,
-                            color = Color(0xFFA7ABA7),
+                            color = FnColors.Muted,
                             fontSize = 9.sp,
                             lineHeight = 10.sp,
                             maxLines = 1,
@@ -565,7 +565,7 @@ internal fun NowPlayingPill(
                 }
             }
             Spacer(Modifier.width(5.dp))
-            Text("›", color = Color(0xFFC6C9C5), fontSize = 17.sp, lineHeight = 17.sp)
+            Text("›", color = FnColors.Text, fontSize = 17.sp, lineHeight = 17.sp)
         }
     }
 }
@@ -573,7 +573,7 @@ internal fun NowPlayingPill(
 @Composable
 private fun NowPlayingArtworkFallback(title: String) {
     Box(
-        Modifier.size(27.dp).background(Color(0xFF31413D), CircleShape),
+        Modifier.size(27.dp).background(FnColors.IconBackdrop, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -1127,14 +1127,14 @@ private fun HomeSearchEntry(
                 colors = ButtonDefaults.colors(
                     containerColor = FnColors.Surface,
                     contentColor = FnColors.Muted,
-                    focusedContainerColor = Color(0xFF262B2E),
+                    focusedContainerColor = FnColors.FocusFill,
                     focusedContentColor = FnColors.Text,
                     pressedContainerColor = FnColors.Coral,
-                    pressedContentColor = FnColors.Background,
+                    pressedContentColor = FnColors.CheckText,
                 ),
                 border = ButtonDefaults.border(
                     border = Border(
-                        BorderStroke(1.dp, if (pillFocused) FnColors.Coral else Color(0xFF3D4347)),
+                        BorderStroke(1.dp, if (pillFocused) FnColors.Coral else FnColors.Border),
                         shape = shape,
                     ),
                     focusedBorder = Border(BorderStroke(1.5.dp, FnColors.Coral), shape = shape),
@@ -1302,14 +1302,14 @@ private fun SearchSubmitButton(
             containerColor = FnColors.Surface,
             contentColor = FnColors.Text,
             focusedContainerColor = FnColors.Coral,
-            focusedContentColor = FnColors.Background,
+            focusedContentColor = FnColors.CheckText,
             pressedContainerColor = FnColors.Coral,
-            pressedContentColor = FnColors.Background,
-            disabledContainerColor = Color(0xFF24282B),
+            pressedContentColor = FnColors.CheckText,
+            disabledContainerColor = FnColors.Disabled,
             disabledContentColor = FnColors.Muted,
         ),
         border = ButtonDefaults.border(
-            border = Border(BorderStroke(0.5.dp, Color(0xFF454B4D)), shape = shape),
+            border = Border(BorderStroke(0.5.dp, FnColors.Border), shape = shape),
             focusedBorder = Border(BorderStroke(1.5.dp, FnColors.Coral), shape = shape),
             pressedBorder = Border(BorderStroke(1.5.dp, FnColors.Coral), shape = shape),
         ),
@@ -1728,11 +1728,11 @@ private fun RecentListeningCard(
         scale = ButtonDefaults.scale(focusedScale = 1.018f),
         colors = ButtonDefaults.colors(
             containerColor = Color.Transparent,
-            contentColor = FnColors.Text,
+            contentColor = Color(0xFFF4F2EC),
             focusedContainerColor = Color.Transparent,
-            focusedContentColor = FnColors.Text,
+            focusedContentColor = Color(0xFFF4F2EC),
             pressedContainerColor = Color.Transparent,
-            pressedContentColor = FnColors.Text,
+            pressedContentColor = Color(0xFFF4F2EC),
         ),
         border = ButtonDefaults.border(
             border = Border(BorderStroke(0.5.dp, Color.White.copy(alpha = 0.05f)), shape = shape),
@@ -1787,7 +1787,7 @@ private fun RecentListeningCard(
                     )
                     Text(
                         artist.ifBlank { "未知演唱者" },
-                        color = FnColors.Muted,
+                        color = Color(0xFFF4F2EC).copy(alpha = 0.62f),
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
                         maxLines = 1,
@@ -1868,6 +1868,8 @@ private fun HomeFeatureCard(
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(8.dp)
+    // 功能卡片是深色艺术画布，文字恒为浅色，不随昼夜主题翻转。
+    val onArtworkText = Color(0xFFF4F2EC)
     val background = when (kind) {
         HomeArtworkKind.Roam -> Brush.horizontalGradient(listOf(Color(0xFF071D19), Color(0xFF102823)))
         HomeArtworkKind.Favorites -> Brush.horizontalGradient(listOf(Color(0xFF1C1110), Color(0xFF2A1615)))
@@ -1883,11 +1885,11 @@ private fun HomeFeatureCard(
         scale = ButtonDefaults.scale(focusedScale = 1.018f),
         colors = ButtonDefaults.colors(
             containerColor = Color.Transparent,
-            contentColor = FnColors.Text,
+            contentColor = Color(0xFFF4F2EC),
             focusedContainerColor = Color.Transparent,
-            focusedContentColor = FnColors.Text,
+            focusedContentColor = Color(0xFFF4F2EC),
             pressedContainerColor = Color.Transparent,
-            pressedContentColor = FnColors.Text,
+            pressedContentColor = Color(0xFFF4F2EC),
         ),
         border = ButtonDefaults.border(
             border = Border(BorderStroke(0.5.dp, Color.White.copy(alpha = 0.05f)), shape = shape),
@@ -1917,7 +1919,7 @@ private fun HomeFeatureCard(
                 Text(
                     subtitle,
                     modifier = Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 16.dp),
-                    color = FnColors.Muted,
+                    color = onArtworkText.copy(alpha = 0.62f),
                     fontSize = 13.sp,
                     lineHeight = 16.sp,
                     maxLines = 1,
@@ -2059,7 +2061,7 @@ private fun FeatureGlyph(
 ) {
     Box(
         modifier
-            .background(Color(0xFF0E1314).copy(alpha = 0.92f), CircleShape)
+            .background(FnColors.IconBackdrop.copy(alpha = 0.92f), CircleShape)
             .border(0.5.dp, Color.White.copy(alpha = 0.14f), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
@@ -2285,15 +2287,29 @@ private fun BrowseMy(
                     "歌手",
                     artists.take(8).map {
                         val key = "artist:${it.guid.value}"
-                        BandEntry(it.name, "${it.trackCount ?: 0} 首歌曲", it.coverId, BandKind.Artist, key) {
-                            focusedKey = key
-                            onArtist(it)
-                        }
+                        BandEntry(
+                            it.name,
+                            "${it.trackCount ?: 0} 首歌曲",
+                            it.coverId,
+                            BandKind.Artist,
+                            key,
+                            action = {
+                                focusedKey = key
+                                onArtist(it)
+                            },
+                        )
                     },
-                    BandEntry("全部歌手", "浏览完整列表", null, BandKind.Artist, "all-artists") {
-                        focusedKey = "all-artists"
-                        onArtists()
-                    },
+                    BandEntry(
+                        "全部歌手",
+                        "浏览完整列表",
+                        null,
+                        BandKind.Artist,
+                        "all-artists",
+                        action = {
+                            focusedKey = "all-artists"
+                            onArtists()
+                        },
+                    ),
                     focusedKey,
                     contentFocus,
                     rowFocusRequester = artistRowFocus,
@@ -2307,15 +2323,29 @@ private fun BrowseMy(
                     "专辑",
                     albums.take(8).map {
                         val key = "album:${it.guid.value}"
-                        BandEntry(it.name, it.artistName.orEmpty(), it.coverId, BandKind.Album, key) {
-                            focusedKey = key
-                            onAlbum(it)
-                        }
+                        BandEntry(
+                            it.name,
+                            it.artistName.orEmpty(),
+                            it.coverId,
+                            BandKind.Album,
+                            key,
+                            action = {
+                                focusedKey = key
+                                onAlbum(it)
+                            },
+                        )
                     },
-                    BandEntry("全部专辑", "浏览完整列表", null, BandKind.Album, "all-albums") {
-                        focusedKey = "all-albums"
-                        onAlbums()
-                    },
+                    BandEntry(
+                        "全部专辑",
+                        "浏览完整列表",
+                        null,
+                        BandKind.Album,
+                        "all-albums",
+                        action = {
+                            focusedKey = "all-albums"
+                            onAlbums()
+                        },
+                    ),
                     focusedKey,
                     contentFocus,
                     rowFocusRequester = albumRowFocus,
@@ -2328,15 +2358,31 @@ private fun BrowseMy(
                 MediaBand(
                     "音乐库",
                     listOf(
-                        BandEntry("按文件夹", "按目录浏览音乐文件", null, BandKind.Library, "folders") {
-                            focusedKey = "folders"
-                            onFolders()
+                        BandEntry(
+                            "按文件夹",
+                            "按目录浏览音乐文件",
+                            null,
+                            BandKind.Library,
+                            "folders",
+                            iconRes = R.drawable.ic_library_folders,
+                            action = {
+                                focusedKey = "folders"
+                                onFolders()
+                            },
+                        ),
+                    ),
+                    BandEntry(
+                        "全部歌曲",
+                        "完整曲库",
+                        null,
+                        BandKind.Library,
+                        "all-tracks",
+                        iconRes = R.drawable.ic_library_all_tracks,
+                        action = {
+                            focusedKey = "all-tracks"
+                            onAllTracks()
                         },
                     ),
-                    BandEntry("全部歌曲", "完整曲库", null, BandKind.Library, "all-tracks") {
-                        focusedKey = "all-tracks"
-                        onAllTracks()
-                    },
                     focusedKey,
                     contentFocus,
                     rowFocusRequester = libraryRowFocus,
@@ -2442,7 +2488,7 @@ private fun ProfileAvatar(username: String, modifier: Modifier = Modifier) {
     ) {
         Text(
             username.trim().take(1).ifBlank { "音" }.uppercase(),
-            color = FnColors.Background,
+            color = FnColors.CheckText,
             fontSize = 17.sp,
             fontWeight = FontWeight.Bold,
         )
@@ -2563,6 +2609,7 @@ private data class BandEntry(
     val kind: BandKind,
     val focusKey: String,
     val action: (() -> Unit)?,
+    val iconRes: Int? = null,
 )
 
 internal fun mediaBandReturnFocusKey(
@@ -2665,6 +2712,7 @@ private fun BandLockup(entry: BandEntry, modifier: Modifier = Modifier) {
         BandKind.Library -> MyLibraryLockup(
             entry.title,
             entry.subtitle,
+            iconRes = entry.iconRes,
             modifier = modifier,
             enabled = entry.action != null,
         ) { entry.action?.invoke() }
@@ -2675,6 +2723,7 @@ private fun BandLockup(entry: BandEntry, modifier: Modifier = Modifier) {
 private fun MyLibraryLockup(
     title: String,
     subtitle: String,
+    iconRes: Int? = null,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     onClick: () -> Unit,
@@ -2692,12 +2741,25 @@ private fun MyLibraryLockup(
         contentPadding = PaddingValues(7.dp),
     ) {
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            CollectionArtworkFallbackContent(
-                title = title,
-                fallback = CollectionArtworkFallback.Collection,
-                modifier = Modifier.size(73.dp),
-                shape = artworkShape,
-            )
+            if (iconRes != null) {
+                Box(
+                    Modifier.size(73.dp).clip(artworkShape).background(FnColors.IconBackdrop),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = painterResource(iconRes),
+                        contentDescription = null,
+                        modifier = Modifier.size(66.dp),
+                    )
+                }
+            } else {
+                CollectionArtworkFallbackContent(
+                    title = title,
+                    fallback = CollectionArtworkFallback.Collection,
+                    modifier = Modifier.size(73.dp),
+                    shape = artworkShape,
+                )
+            }
             Spacer(Modifier.width(9.dp))
             LockupLabels(title, subtitle, Modifier.weight(1f))
         }
@@ -4234,9 +4296,9 @@ private fun PlaylistTile(
         ),
         scale = ButtonDefaults.scale(focusedScale = 1.025f),
         colors = ButtonDefaults.colors(
-            containerColor = Color(0xFF1B201F),
+            containerColor = FnColors.Surface,
             contentColor = FnColors.Text,
-            focusedContainerColor = Color(0xFF303634),
+            focusedContainerColor = FnColors.FocusFill,
             focusedContentColor = FnColors.Text,
         ),
         contentPadding = PaddingValues(0.dp),
@@ -4685,9 +4747,9 @@ private fun LockupLabels(title: String, subtitle: String, modifier: Modifier = M
 private fun lockupButtonColors() = ButtonDefaults.colors(
     containerColor = Color.Transparent,
     contentColor = FnColors.Text,
-    focusedContainerColor = Color(0xFF303634),
+    focusedContainerColor = FnColors.Selected,
     focusedContentColor = FnColors.Text,
-    pressedContainerColor = Color(0xFF303634),
+    pressedContainerColor = FnColors.Selected,
     pressedContentColor = FnColors.Text,
     disabledContainerColor = Color.Transparent,
 )
@@ -4776,14 +4838,14 @@ private fun CatalogPageArrowButton(
         shape = ButtonDefaults.shape(shape, shape, shape, shape, shape),
         scale = ButtonDefaults.scale(focusedScale = 1.05f),
         colors = ButtonDefaults.colors(
-            containerColor = Color(0xFF171B1D),
-            contentColor = Color(0xFFB8BEC1),
+            containerColor = FnColors.Surface,
+            contentColor = FnColors.Muted,
             focusedContainerColor = FnColors.Coral.copy(alpha = 0.09f),
             focusedContentColor = FnColors.Coral,
             pressedContainerColor = FnColors.Coral.copy(alpha = 0.14f),
             pressedContentColor = FnColors.Coral,
             disabledContainerColor = Color.Transparent,
-            disabledContentColor = Color(0xFF50575A),
+            disabledContentColor = FnColors.Muted.copy(alpha = 0.5f),
         ),
         border = ButtonDefaults.border(
             border = Border(BorderStroke(1.5.dp, Color.Transparent), shape = shape),
