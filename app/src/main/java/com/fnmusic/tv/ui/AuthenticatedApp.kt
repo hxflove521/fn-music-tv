@@ -100,6 +100,7 @@ import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Text
 import com.fnmusic.tv.AuthenticatedAppDependencies
 import com.fnmusic.tv.R
+import com.fnmusic.tv.core.data.preferences.RecentlyPlayedTrack
 import com.fnmusic.tv.core.data.repository.FolderEntry
 import com.fnmusic.tv.core.data.repository.FolderFile
 import com.fnmusic.tv.core.data.repository.FolderListing
@@ -192,6 +193,24 @@ internal fun AuthenticatedApp(
     LaunchedEffect(playback.error) {
         if (playback.error?.requiresSessionVerification == true) {
             container.authenticatedActions.verifyCurrentSession()
+        }
+    }
+    val nowPlayingIdentity = playback.nowPlayingIdentity
+    LaunchedEffect(nowPlayingIdentity?.namespace) {
+        nowPlayingIdentity?.namespace?.let(container.recentlyPlayedStore::bindNamespace)
+    }
+    LaunchedEffect(nowPlayingIdentity?.namespace, nowPlayingIdentity?.mediaId, playback.isPlaying) {
+        val identity = nowPlayingIdentity
+        if (playback.isPlaying && identity != null && identity.mediaId.isNotBlank()) {
+            container.recentlyPlayedStore.record(
+                namespace = identity.namespace,
+                track = RecentlyPlayedTrack(
+                    mediaId = identity.mediaId,
+                    title = identity.title,
+                    artist = identity.artist,
+                    coverId = identity.coverId,
+                ),
+            )
         }
     }
 
@@ -617,7 +636,8 @@ private fun BrowseHome(
     val recentSection = recentTracksSection(recentTracksSnapshot.initialLoadCompleted, recentTracks.size)
     val recentAlbums = albums.take(HOME_RECENT_ALBUM_LIMIT)
     val recentAlbumsLoaded = albumState.snapshot.initialLoadCompleted
-    val recentPlayed = playback.queueItems.take(HOME_RECENT_PLAYED_LIMIT)
+    val recentlyPlayedState by container.recentlyPlayedStore.state.collectAsStateWithLifecycle()
+    val recentPlayed = recentlyPlayedState.items.take(HOME_RECENT_PLAYED_LIMIT)
     val roamArtwork = remember(albums, playlists) {
         featureArtworkSlots(
             primary = albums.map { FeatureArtworkItem(it.name, it.coverId) },
@@ -905,7 +925,7 @@ private fun BrowseHome(
                             ) {
                                 itemsIndexed(
                                     recentPlayed,
-                                    key = { _, item -> "recent-played:${item.mediaId}:${item.queueIndex}" },
+                                    key = { _, item -> "recent-played:${item.mediaId}" },
                                 ) { index, item ->
                                     val key = "recent-played:$index"
                                     HomePlaylistLockup(
@@ -929,8 +949,39 @@ private fun BrowseHome(
                                             .onFocusChanged { if (it.isFocused) focusedKey = key },
                                         onClick = {
                                             focusedKey = key
-                                            container.playbackController.selectQueueItem(item.queueIndex)
-                                            onPlayer()
+                                            scope.launch {
+                                                val queueIndex = playback.queueItems.indexOfFirst { it.mediaId == item.mediaId }
+                                                if (queueIndex >= 0) {
+                                                    container.playbackController.selectQueueItem(queueIndex)
+                                                    onPlayer()
+                                                    return@launch
+                                                }
+                                                val track = runCatching {
+                                                    container.musicRepository.trackMetadata(item.mediaId)
+                                                }.getOrElse {
+                                                    Toast.makeText(context, "播放失败", Toast.LENGTH_SHORT).show()
+                                                    return@launch
+                                                }
+                                                val queue = runCatching {
+                                                    container.musicRepository.prepareQueue(listOf(track))
+                                                }.getOrElse {
+                                                    Toast.makeText(context, "播放失败", Toast.LENGTH_SHORT).show()
+                                                    return@launch
+                                                }
+                                                val transition = runCatching {
+                                                    container.playbackController.playQueue(queue, 0)
+                                                }.getOrElse {
+                                                    Toast.makeText(context, "播放失败", Toast.LENGTH_SHORT).show()
+                                                    return@launch
+                                                }
+                                                if (transition == null) {
+                                                    Toast.makeText(context, "播放失败", Toast.LENGTH_SHORT).show()
+                                                    return@launch
+                                                }
+                                                runCatching { transition.awaitCommitted() }
+                                                    .onSuccess { onPlayer() }
+                                                    .onFailure { Toast.makeText(context, "播放失败", Toast.LENGTH_SHORT).show() }
+                                            }
                                         },
                                     )
                                 }

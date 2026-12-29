@@ -1,6 +1,7 @@
 package com.fnmusic.tv
 
 import com.fnmusic.tv.core.data.preferences.AppPreferences
+import com.fnmusic.tv.core.data.preferences.RecentlyPlayedStore
 import com.fnmusic.tv.core.data.repository.MusicRepository
 import com.fnmusic.tv.core.data.repository.SessionRepository
 import com.fnmusic.tv.core.playback.PlaybackController
@@ -16,6 +17,7 @@ internal interface AuthenticatedAppDependencies {
     val authenticatedActions: AuthenticatedAppActions
     val updateController: UpdateController
     val customFontStore: CustomFontStore
+    val recentlyPlayedStore: RecentlyPlayedStore
 }
 
 internal interface AppUiDependencies : AuthenticatedAppDependencies {

@@ -4,6 +4,7 @@ import android.app.Application
 import com.fnmusic.tv.core.data.repository.SessionRepository
 import com.fnmusic.tv.core.data.repository.MusicRepository
 import com.fnmusic.tv.core.data.preferences.AppPreferences
+import com.fnmusic.tv.core.data.preferences.RecentlyPlayedStore
 import com.fnmusic.tv.core.playback.PlaybackController
 import com.fnmusic.tv.core.playback.TranscodeSessionRenewalBridge
 import com.fnmusic.tv.core.data.local.LocalStore
@@ -28,6 +29,7 @@ internal class AppContainer(private val application: Application) : AppUiDepende
     override val sessionRepository = SessionRepository(application)
     override val appPreferences = AppPreferences(application, localStore)
     override val customFontStore = CustomFontStore(application)
+    override val recentlyPlayedStore = RecentlyPlayedStore(application)
     override val musicRepository = MusicRepository(application, sessionRepository, appPreferences, localStore)
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     override val updateController: UpdateCoordinator = UpdateCoordinator(application, applicationScope)
