@@ -51,6 +51,7 @@ data class Track(
     val accessStatus: Int? = null,
     val audioFormat: String? = null,
     val isFavorite: Boolean = false,
+    val filePath: String? = null,
 )
 
 data class SharedLibrary(

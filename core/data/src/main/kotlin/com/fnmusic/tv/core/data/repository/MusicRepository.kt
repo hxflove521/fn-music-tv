@@ -56,6 +56,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.math.min
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 
@@ -208,6 +209,8 @@ class MusicRepository internal constructor(
     private val favoriteMutationMutex = Mutex()
     private val _favoriteState = MutableStateFlow(FavoriteLibraryState())
     val favoriteState: StateFlow<FavoriteLibraryState> = _favoriteState.asStateFlow()
+    @Volatile
+    private var folderTreeCache: Pair<String, FolderTree>? = null
     private val artworkCache = ArtworkCache(
         root = context.cacheDir.resolve("artwork"),
         memoryCapacityBytes = ARTWORK_MEMORY_CAPACITY_BYTES,
@@ -336,6 +339,42 @@ class MusicRepository internal constructor(
         is QueueSource.Album -> albumTracks(source.guid, page)
         is QueueSource.LibraryAllTracks -> allTracks(page)
         is QueueSource.Favorites -> favoriteTracks(page)
+        is QueueSource.Folder -> folderQueuePage(source.path, page, source.sort)
+    }
+
+    /**
+     * 服务端 track/list 返回 audioSpec.path，按所有曲目的目录构建文件夹树；
+     * 曲库分页与树在同一次会话内复用，避免进入子目录时重复拉取上千首曲目。
+     */
+    suspend fun folderTree(): FolderTree {
+        val namespace = session.cacheNamespace()
+        folderTreeCache?.takeIf { it.first == namespace }?.let { return it.second }
+        val sourceKey = sizedPageSourceKey("all-tracks", FOLDER_SCAN_PAGE_SIZE)
+        val tracks = mutableListOf<Track>()
+        var page = 1
+        while (true) {
+            val response = cachedPage<TrackDto, Track>(
+                sourceKey = sourceKey,
+                page = page,
+                pageSize = FOLDER_SCAN_PAGE_SIZE,
+                fetch = { session.authenticated { it.allTracks(page, FOLDER_SCAN_PAGE_SIZE) } },
+            ) { it.toDomain() }.also(::observeFavoriteTracks)
+            tracks += response.items
+            if (response.items.isEmpty() || tracks.size >= response.total || page >= MAX_FOLDER_SCAN_PAGES) break
+            page++
+        }
+        return buildFolderTree(tracks).also { folderTreeCache = namespace to it }
+    }
+
+    suspend fun folderListing(path: String): FolderListing? = folderTree().listing(path)
+
+    suspend fun folderTracks(path: String): List<Track> = folderTree().tracks(path)
+
+    private suspend fun folderQueuePage(path: String, page: Int, sort: String): Page<Track> {
+        val tracks = folderTracks(path)
+        val start = (page - 1) * PAGE_SIZE
+        val items = if (start >= tracks.size) emptyList() else tracks.subList(start, minOf(start + PAGE_SIZE, tracks.size))
+        return Page(items, page, PAGE_SIZE, tracks.size, sort)
     }
 
     suspend fun sharedLibraries(): List<SharedLibrary> = cachedIndex<List<SharedLibraryDto>, List<SharedLibrary>>(
@@ -514,6 +553,7 @@ class MusicRepository internal constructor(
     }
 
     suspend fun invalidateNamespace(namespace: String, includeEssential: Boolean = false) {
+        folderTreeCache = null
         responses.invalidateNamespace(namespace)
         artworkCache.clearNamespace(namespace)
         localStore.clearNamespace(namespace, includeEssential)
@@ -721,6 +761,8 @@ class MusicRepository internal constructor(
         const val METADATA_CAPACITY_BYTES = 8 * 1024 * 1024
         const val ARTWORK_MEMORY_CAPACITY_BYTES = 24 * 1024 * 1024
         const val PAGE_SIZE = 50
+        const val FOLDER_SCAN_PAGE_SIZE = 500
+        const val MAX_FOLDER_SCAN_PAGES = 32
         const val FAVORITE_PAGE_SIZE = 50
         const val FAVORITE_SORT = "favoriteAt,desc"
         const val HLS_READY_TIMEOUT_MS = 60_000L

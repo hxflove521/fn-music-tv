@@ -37,3 +37,13 @@ internal fun heartPath(size: Size): Path = Path().apply {
     )
     close()
 }
+
+internal fun folderPath(size: Size): Path = Path().apply {
+    moveTo(size.width * 0.06f, size.height * 0.22f)
+    lineTo(size.width * 0.40f, size.height * 0.22f)
+    lineTo(size.width * 0.50f, size.height * 0.34f)
+    lineTo(size.width * 0.94f, size.height * 0.34f)
+    lineTo(size.width * 0.94f, size.height * 0.84f)
+    lineTo(size.width * 0.06f, size.height * 0.84f)
+    close()
+}

@@ -63,6 +63,30 @@ class PlaybackSnapshotCodecTest {
     }
 
     @Test
+    fun `folder queue source survives snapshot round trip`() {
+        val snapshot = PlaybackSnapshot(
+            generation = 1,
+            revision = 2,
+            items = listOf(mediaItem("folder-a")),
+            index = 0,
+            positionMs = 0,
+            source = QueueSource.Folder("/vol4/1000/Music/流行", "path,asc"),
+            window = null,
+            kind = QueueKind.Normal,
+            mode = PlayMode.ListRepeat,
+            shuffleOrder = emptyList(),
+            roamWindow = null,
+            currentRoamId = null,
+            frozen = null,
+            playIntent = PlaybackPlayIntent.Pause,
+        )
+
+        val decoded = requireNotNull(PlaybackSnapshotCodec.decode(PlaybackSnapshotCodec.encode(snapshot)))
+
+        assertEquals(QueueSource.Folder("/vol4/1000/Music/流行", "path,asc"), decoded.source)
+    }
+
+    @Test
     fun `v2 round trip preserves exact segments roam window frozen queue and play intent`() {
         val source = QueueSource.Playlist("playlist-1", "title")
         val segments = listOf(

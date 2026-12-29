@@ -84,6 +84,7 @@ data class AudioSpecDto(
     val codec: String = "",
     val container: String = "",
     val duration: Long = 0,
+    val path: String? = null,
 ) {
     fun displayFormat(): String? = container.ifBlank { codec }.trim().uppercase().takeIf(String::isNotBlank)
 }
@@ -112,6 +113,7 @@ data class TrackDto(
         accessStatus = accessStatus,
         audioFormat = sourceAudioSpec.displayFormat(),
         isFavorite = isFavorite,
+        filePath = sourceAudioSpec.path ?: audioSpec.path,
     )
 }
 

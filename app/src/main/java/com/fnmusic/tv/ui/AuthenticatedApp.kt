@@ -100,6 +100,9 @@ import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Text
 import com.fnmusic.tv.AuthenticatedAppDependencies
 import com.fnmusic.tv.R
+import com.fnmusic.tv.core.data.repository.FolderEntry
+import com.fnmusic.tv.core.data.repository.FolderFile
+import com.fnmusic.tv.core.data.repository.FolderListing
 import com.fnmusic.tv.core.data.repository.SessionState
 import com.fnmusic.tv.core.model.Album
 import com.fnmusic.tv.core.model.AppError
@@ -217,6 +220,7 @@ internal fun AuthenticatedApp(
             onArtists = { open(LibraryRoute.Artists) },
             onAlbums = { open(LibraryRoute.Albums) },
             onAllTracks = { open(LibraryRoute.AllTracks) },
+            onFolders = { open(LibraryRoute.Folders) },
             onArtist = { open(LibraryRoute.ArtistDetail(it)) },
             onAlbum = { open(LibraryRoute.AlbumDetail(it)) },
             onSettings = { open(LibraryRoute.Settings) },
@@ -318,6 +322,20 @@ internal fun AuthenticatedApp(
             onBack = back,
             onArtist = { open(LibraryRoute.ArtistDetail(it)) },
             onPlaylist = { open(LibraryRoute.PlaylistDetail(it)) },
+            onPlayer = { open(LibraryRoute.Player(it)) },
+        )
+        LibraryRoute.Folders -> FolderBrowser(
+            container = container,
+            path = null,
+            onBack = back,
+            onFolder = { open(LibraryRoute.Folder(it)) },
+            onPlayer = { open(LibraryRoute.Player(it)) },
+        )
+        is LibraryRoute.Folder -> FolderBrowser(
+            container = container,
+            path = route.path,
+            onBack = back,
+            onFolder = { open(LibraryRoute.Folder(it)) },
             onPlayer = { open(LibraryRoute.Player(it)) },
         )
                 LibraryRoute.Settings -> SettingsScreen(container)
@@ -2152,6 +2170,7 @@ private fun BrowseMy(
     onArtists: () -> Unit,
     onAlbums: () -> Unit,
     onAllTracks: () -> Unit,
+    onFolders: () -> Unit,
     onArtist: (Artist) -> Unit,
     onAlbum: (Album) -> Unit,
     onSettings: () -> Unit,
@@ -2199,6 +2218,7 @@ private fun BrowseMy(
                 add("all-artists")
                 addAll(albums.take(8).map { "album:${it.guid.value}" })
                 add("all-albums")
+                add("folders")
                 add("all-tracks")
             }
             if (playback.hasMedia) add("now-playing")
@@ -2307,7 +2327,12 @@ private fun BrowseMy(
             item {
                 MediaBand(
                     "音乐库",
-                    emptyList(),
+                    listOf(
+                        BandEntry("按文件夹", "按目录浏览音乐文件", null, BandKind.Library, "folders") {
+                            focusedKey = "folders"
+                            onFolders()
+                        },
+                    ),
                     BandEntry("全部歌曲", "完整曲库", null, BandKind.Library, "all-tracks") {
                         focusedKey = "all-tracks"
                         onAllTracks()
@@ -3257,6 +3282,288 @@ private fun DetailAlbumCard(album: Album, modifier: Modifier = Modifier, onClick
     }
 }
 
+private const val FOLDER_QUEUE_PAGE_SIZE = 50
+private const val FOLDER_SORT = "path,asc"
+
+/** 按服务端曲目路径分层浏览文件夹与音频文件。 */
+@Composable
+private fun FolderBrowser(
+    container: AuthenticatedAppDependencies,
+    path: String?,
+    onBack: () -> Unit,
+    onFolder: (String) -> Unit,
+    onPlayer: (Track) -> Unit,
+) {
+    var listing by remember(path) { mutableStateOf<FolderListing?>(null) }
+    var loading by remember(path) { mutableStateOf(true) }
+    var error by remember(path) { mutableStateOf<AppError?>(null) }
+    var focusedKey by rememberSaveable(path) { mutableStateOf<String?>(null) }
+    var initialFocusRequested by remember(path) { mutableStateOf(false) }
+    val restoredFocus = remember(path) { FocusRequester() }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(path) {
+        loading = true
+        error = null
+        runCatching {
+            val tree = container.musicRepository.folderTree()
+            tree.listing(path ?: tree.rootPath)
+        }.onSuccess { listing = it }.onFailure {
+            error = (it as? AppException)?.error ?: AppError.Unknown(it.message)
+        }
+        loading = false
+    }
+    val current = listing
+    LaunchedEffect(current, loading, focusedKey) {
+        if (initialFocusRequested || loading || current == null) return@LaunchedEffect
+        val keys = buildList {
+            addAll(current.subfolders.map { "dir:${it.path}" })
+            addAll(current.files.filter { isTrackPlayable(it.track) }.map { "file:${it.track.guid.value}" })
+            add("folder-play-all")
+            add("folder-back")
+        }
+        val target = focusedKey?.takeIf(keys::contains) ?: keys.firstOrNull()
+        if (target != focusedKey) {
+            focusedKey = target
+            return@LaunchedEffect
+        }
+        repeat(3) {
+            withFrameNanos { }
+            if (runCatching { restoredFocus.requestFocus() }.getOrDefault(false)) {
+                initialFocusRequested = true
+                return@LaunchedEffect
+            }
+        }
+    }
+    fun play(selected: Track?) {
+        val folder = current ?: return
+        scope.launch {
+            error = null
+            val all = runCatching { container.musicRepository.folderTracks(folder.path) }.getOrElse {
+                error = (it as? AppException)?.error ?: AppError.Unknown(it.message)
+                return@launch
+            }
+            val target = (selected ?: all.firstOrNull(::isTrackPlayable))?.takeIf(::isTrackPlayable)
+            if (target == null) {
+                error = AppError.Empty
+                return@launch
+            }
+            val pages = all.chunked(FOLDER_QUEUE_PAGE_SIZE).mapIndexed { pageIndex, chunk ->
+                Page(chunk, pageIndex + 1, FOLDER_QUEUE_PAGE_SIZE, all.size, FOLDER_SORT)
+            }
+            val selectedIndex = all.indexOfFirst { it.guid == target.guid }
+            val window = if (selectedIndex >= 0) exactTrackQueueWindow(pages, selectedIndex) else null
+            if (window == null) {
+                error = AppError.CollectionChanged
+                return@launch
+            }
+            val queue = runCatching { container.musicRepository.prepareQueue(window.items) }.getOrElse {
+                error = (it as? AppException)?.error ?: AppError.Unknown(it.message)
+                return@launch
+            }
+            val segmentIds = window.segments.flatMap(QueuePageSegment::mediaIds)
+            val queueIndex = queue.indexOfFirst { it.track.guid == target.guid }
+            if (queue.isEmpty() || queueIndex < 0 || queue.map { it.track.guid.value } != segmentIds) {
+                error = AppError.TranscodeUnavailable
+                return@launch
+            }
+            val transition = runCatching {
+                container.playbackController.playQueue(
+                    tracks = queue,
+                    startIndex = queueIndex,
+                    source = QueueSource.Folder(folder.path, FOLDER_SORT),
+                    windowStart = window.segments.first().sourceStartIndex,
+                    firstPage = window.segments.first().page,
+                    lastPage = window.segments.last().page,
+                    knownTotal = all.size,
+                    segments = window.segments,
+                )
+            }.getOrElse {
+                error = AppError.Unknown(it.message)
+                return@launch
+            }
+            if (transition == null) {
+                error = AppError.TranscodeUnavailable
+                return@launch
+            }
+            runCatching { transition.awaitCommitted() }
+                .onSuccess { onPlayer(target) }
+                .onFailure { error = AppError.Unknown(it.message) }
+        }
+    }
+    Column(Modifier.fillMaxSize().padding(horizontal = 42.dp, vertical = 24.dp)) {
+        Row(Modifier.fillMaxWidth().height(124.dp), verticalAlignment = Alignment.Top) {
+            DetailBackButton(
+                modifier = Modifier
+                    .then(if (focusedKey == "folder-back") Modifier.focusRequester(restoredFocus) else Modifier)
+                    .onFocusChanged { if (it.isFocused) focusedKey = "folder-back" },
+                onClick = onBack,
+            )
+            Spacer(Modifier.width(18.dp))
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
+                Text("文件夹", color = FnColors.Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    current?.name ?: "音乐文件夹",
+                    fontSize = 28.sp,
+                    lineHeight = 32.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(6.dp))
+                val subtitle = buildList {
+                    current?.path?.let(::add)
+                    current?.let { add("${it.subfolders.size} 个文件夹 · ${it.totalTrackCount} 首歌曲") }
+                }.joinToString("  ·  ")
+                if (subtitle.isNotBlank()) {
+                    Text(subtitle, color = FnColors.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Spacer(Modifier.width(16.dp))
+            val playShape = RoundedCornerShape(6.dp)
+            Button(
+                enabled = (current?.totalTrackCount ?: 0) > 0,
+                onClick = { play(null) },
+                modifier = Modifier
+                    .then(if (focusedKey == "folder-play-all") Modifier.focusRequester(restoredFocus) else Modifier)
+                    .onFocusChanged { if (it.isFocused) focusedKey = "folder-play-all" }
+                    .align(Alignment.CenterVertically)
+                    .height(44.dp),
+                shape = ButtonDefaults.shape(playShape, playShape, playShape, playShape, playShape),
+                scale = ButtonDefaults.scale(focusedScale = 1.035f),
+                colors = ButtonDefaults.colors(
+                    containerColor = FnColors.Surface,
+                    contentColor = FnColors.Text,
+                    focusedContainerColor = FnColors.FocusFill,
+                    focusedContentColor = FnColors.Text,
+                    pressedContainerColor = FnColors.FocusFill,
+                    pressedContentColor = FnColors.Text,
+                ),
+                border = ButtonDefaults.border(
+                    border = Border(BorderStroke(1.dp, FnColors.Coral.copy(alpha = 0.76f)), shape = playShape),
+                    focusedBorder = Border(BorderStroke(1.5.dp, FnColors.Coral), shape = playShape),
+                    pressedBorder = Border(BorderStroke(1.5.dp, FnColors.Coral), shape = playShape),
+                ),
+                contentPadding = PaddingValues(horizontal = 19.dp, vertical = 0.dp),
+            ) {
+                Text("▶  播放全部", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.12f)))
+        DetailTrackColumnHeader()
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.09f)))
+        val currentError = error
+        LazyColumn(Modifier.weight(1f)) {
+            if (currentError != null) {
+                item { InlineError(currentError) }
+            }
+            if (loading) {
+                item {
+                    Text("正在读取文件夹", color = FnColors.Muted, fontSize = 16.sp, modifier = Modifier.padding(vertical = 20.dp))
+                }
+            }
+            if (!loading && error == null && current != null && current.subfolders.isEmpty() && current.files.isEmpty()) {
+                item {
+                    Text("此文件夹没有歌曲", color = FnColors.Muted, fontSize = 17.sp, modifier = Modifier.padding(vertical = 24.dp))
+                }
+            }
+            items(current?.subfolders.orEmpty(), key = { "dir:${it.path}" }) { folder ->
+                val key = "dir:${folder.path}"
+                FolderRow(
+                    entry = folder,
+                    modifier = Modifier
+                        .then(if (focusedKey == key) Modifier.focusRequester(restoredFocus) else Modifier)
+                        .onFocusChanged { if (it.isFocused) focusedKey = key },
+                ) {
+                    focusedKey = key
+                    onFolder(folder.path)
+                }
+            }
+            itemsIndexed(current?.files.orEmpty(), key = { _, file -> "file:${file.track.guid.value}" }) { index, file ->
+                val key = "file:${file.track.guid.value}"
+                DetailTrackRow(
+                    index = index,
+                    track = file.track,
+                    enabled = isTrackPlayable(file.track),
+                    primaryLabel = file.fileName,
+                    secondaryLabel = buildList {
+                        file.track.artistName?.let(::add)
+                        file.track.title.takeIf { it != file.fileName.substringBeforeLast('.') }?.let(::add)
+                    }.joinToString("  ·  ").ifBlank { null },
+                    modifier = Modifier
+                        .then(if (focusedKey == key) Modifier.focusRequester(restoredFocus) else Modifier)
+                        .onFocusChanged { if (it.isFocused) focusedKey = key },
+                ) {
+                    focusedKey = key
+                    play(file.track)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FolderRow(
+    entry: FolderEntry,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(5.dp)
+    Button(
+        onClick = onClick,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(58.dp)
+            .semantics { contentDescription = "文件夹 ${entry.name}，${entry.trackCount} 首歌曲" },
+        shape = ButtonDefaults.shape(shape, shape, shape, shape, shape),
+        scale = ButtonDefaults.scale(focusedScale = 1f),
+        colors = ButtonDefaults.colors(
+            containerColor = Color.Transparent,
+            contentColor = FnColors.Text,
+            focusedContainerColor = FnColors.FocusFill,
+            focusedContentColor = FnColors.Text,
+            pressedContainerColor = FnColors.FocusFill,
+            pressedContentColor = FnColors.Text,
+        ),
+        contentPadding = PaddingValues(horizontal = 15.dp, vertical = 0.dp),
+    ) {
+        val contentColor = LocalContentColor.current
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(54.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.size(22.dp)) {
+                    drawPath(folderPath(size), contentColor)
+                }
+            }
+            Text(
+                entry.name,
+                color = contentColor,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                "${entry.fileCount} 个文件",
+                color = contentColor.copy(alpha = 0.72f),
+                fontSize = 14.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.width(220.dp),
+            )
+            Text(
+                "${entry.trackCount} 首",
+                color = contentColor.copy(alpha = 0.72f),
+                fontSize = 13.sp,
+                textAlign = TextAlign.End,
+                modifier = Modifier.width(84.dp),
+            )
+            Spacer(Modifier.width(70.dp))
+        }
+    }
+}
+
 @Composable
 private fun TrackCollection(
     container: AuthenticatedAppDependencies,
@@ -3758,10 +4065,14 @@ private fun DetailTrackRow(
     track: Track,
     enabled: Boolean,
     modifier: Modifier = Modifier,
+    primaryLabel: String? = null,
+    secondaryLabel: String? = null,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(5.dp)
     val audioFormat = track.audioFormatLabel() ?: "—"
+    val title = primaryLabel ?: track.title
+    val subtitle = secondaryLabel ?: track.albumName
     Button(
         enabled = enabled,
         onClick = onClick,
@@ -3769,7 +4080,7 @@ private fun DetailTrackRow(
             .fillMaxWidth()
             .height(58.dp)
             .semantics {
-                contentDescription = "${index + 1}. ${track.title} ${track.artistName.orEmpty()} $audioFormat"
+                contentDescription = "${index + 1}. $title ${track.artistName.orEmpty()} $audioFormat"
             },
         shape = ButtonDefaults.shape(shape, shape, shape, shape, shape),
         scale = ButtonDefaults.scale(focusedScale = 1f),
@@ -3794,8 +4105,8 @@ private fun DetailTrackRow(
                 modifier = Modifier.width(54.dp),
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                Text(track.title, color = contentColor, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                track.albumName?.takeIf(String::isNotBlank)?.let {
+                Text(title, color = contentColor, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                subtitle?.takeIf(String::isNotBlank)?.let {
                     Text(it, color = contentColor.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }

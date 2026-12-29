@@ -58,6 +58,8 @@ sealed interface QueueSource {
     data class Album(val guid: String, override val sort: String) : QueueSource
     data class LibraryAllTracks(override val sort: String) : QueueSource
     data class Favorites(override val sort: String) : QueueSource
+    /** [path] 为文件夹绝对路径，播放该目录及其子目录下的全部歌曲。 */
+    data class Folder(val path: String, override val sort: String) : QueueSource
 }
 
 data class BoundedQueueWindow<T>(val items: List<T>, val selectedIndex: Int, val startIndex: Int)

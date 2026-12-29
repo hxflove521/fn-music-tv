@@ -27,6 +27,8 @@ internal sealed interface LibraryRoute {
     data class Player(val track: Track?) : LibraryRoute
     data class Search(val query: String) : LibraryRoute
     data object Settings : LibraryRoute
+    data object Folders : LibraryRoute
+    data class Folder(val path: String) : LibraryRoute
 }
 
 internal data class RetainedPageSnapshot<T>(
@@ -301,6 +303,8 @@ internal fun LibraryRoute.storageKey(): String = when (this) {
     is LibraryRoute.Player -> "player"
     is LibraryRoute.Search -> "search:${query}"
     LibraryRoute.Settings -> "settings"
+    LibraryRoute.Folders -> "folders"
+    is LibraryRoute.Folder -> "folder:$path"
 }
 
 internal fun LibraryRoute.retainedStateKeys(): Set<String> = when (this) {
