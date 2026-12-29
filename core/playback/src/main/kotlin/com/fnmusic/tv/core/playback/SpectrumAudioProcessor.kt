@@ -57,6 +57,13 @@ internal class SpectrumAudioProcessor(
                 }
             }
         }
+        // 采样只读取副本，必须把原始 PCM 数据原样写入输出，否则音频管线会静音。
+        // 先复制并消费输入，再写入输出，避免与管线复用的 DirectByteBuffer 别名冲突。
+        val pcm = ByteArray(inputBuffer.remaining())
+        inputBuffer.get(pcm)
+        val output = replaceOutputBuffer(pcm.size)
+        output.put(pcm)
+        output.flip()
     }
 
     override fun onQueueEndOfStream() = clearWindow()

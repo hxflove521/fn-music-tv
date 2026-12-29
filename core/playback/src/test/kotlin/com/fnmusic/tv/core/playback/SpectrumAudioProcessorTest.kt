@@ -5,6 +5,7 @@ import androidx.media3.common.audio.AudioProcessor
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.sin
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -32,7 +33,7 @@ class SpectrumAudioProcessorTest {
     }
 
     @Test
-    fun `queue input never consumes audio data and publishes spectrum`() {
+    fun `queue input passes pcm audio through unchanged and publishes spectrum`() {
         var now = 100_000_000L
         val processor = SpectrumAudioProcessor(clockNanos = { now })
         processor.configure(AudioProcessor.AudioFormat(44_100, 1, C.ENCODING_PCM_16BIT))
@@ -47,11 +48,14 @@ class SpectrumAudioProcessorTest {
                 }
                 flip()
             }
+        val expected = ByteArray(buffer.remaining()).also { buffer.duplicate().get(it) }
 
         processor.queueInput(buffer)
 
-        assertEquals(0, buffer.position())
-        assertEquals(AudioProcessor.EMPTY_BUFFER, processor.getOutput())
+        assertEquals(buffer.limit(), buffer.position())
+        val output = processor.getOutput()
+        assertTrue(output.hasRemaining())
+        assertArrayEquals(expected, ByteArray(output.remaining()).also { output.get(it) })
         assertTrue(AudioSpectrumSource.isRecent())
         assertTrue(AudioSpectrumSource.snapshot().maxOrNull()!! > 0.4f)
 
