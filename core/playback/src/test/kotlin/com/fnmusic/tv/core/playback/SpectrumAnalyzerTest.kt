@@ -23,9 +23,9 @@ class SpectrumAnalyzerTest {
         repeat(8) { levels = analyzer.analyze(samples, 44_100) }
 
         val peakBand = levels.indices.maxByOrNull { levels[it] }!!
-        assertTrue("peak band was $peakBand", peakBand in 10..15)
+        assertTrue("peak band was $peakBand", peakBand in 24..27)
         assertTrue(levels[peakBand] > 0.5f)
-        assertTrue(levels.sliceArray(24..31).maxOrNull()!! < 0.2f)
+        assertTrue(levels.sliceArray(48..63).maxOrNull()!! < 0.2f)
     }
 
     @Test
@@ -36,9 +36,9 @@ class SpectrumAnalyzerTest {
         repeat(8) { levels = analyzer.analyze(samples, 44_100) }
 
         val peakBand = levels.indices.maxByOrNull { levels[it] }!!
-        assertTrue("peak band was $peakBand", peakBand in 24..28)
+        assertTrue("peak band was $peakBand", peakBand in 50..54)
         assertTrue(levels[peakBand] > 0.5f)
-        assertTrue(levels.sliceArray(0..8).maxOrNull()!! < 0.2f)
+        assertTrue(levels.sliceArray(0..17).maxOrNull()!! < 0.2f)
     }
 
     @Test(expected = IllegalArgumentException::class)

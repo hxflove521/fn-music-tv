@@ -5,7 +5,7 @@ package com.fnmusic.tv.core.playback
  * 使用不可变快照，避免跨线程共享可变数组。
  */
 object AudioSpectrumSource {
-    const val BAND_COUNT = 32
+    const val BAND_COUNT = 64
 
     @Volatile
     private var snapshot: FloatArray = FloatArray(BAND_COUNT)

@@ -23,11 +23,11 @@ enum class AudioSpectrumStyle { Off, Bars, Mirror, Wave, Radial }
 /** 频谱配色；[Theme] 跟随封面主题色，[Dynamic] 按频段与能量显示彩色。 */
 enum class AudioSpectrumColorMode { Theme, Dynamic }
 
-/** 频谱柱宽度档位，单位为 dp。 */
-enum class AudioSpectrumBarWidth(val widthDp: Int) {
-    Thin(3),
-    Medium(6),
-    Thick(12),
+/** 频谱柱宽度档位：fillFraction 为柱宽占槽位的比例，widthDp 用于线条类样式。 */
+enum class AudioSpectrumBarWidth(val fillFraction: Float, val widthDp: Int) {
+    Thin(0.46f, 3),
+    Medium(0.66f, 6),
+    Thick(0.84f, 12),
 }
 
 const val SPECTRUM_OPACITY_MIN = 20

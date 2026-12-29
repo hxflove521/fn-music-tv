@@ -28,6 +28,7 @@ import com.fnmusic.tv.core.playback.AudioSpectrumSource
 import kotlinx.coroutines.delay
 import kotlin.math.cos
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.sin
 
 internal val spectrumOpacityChoices = listOf(20, 40, 60, 80, 100)
@@ -69,7 +70,18 @@ private class SpectrumPainting(
     val baseAlpha: Float get() = alpha
     val isDynamic: Boolean get() = dynamic
 
-    fun level(index: Int): Float = levels[index]
+    fun rawLevel(index: Int): Float = levels[index.coerceIn(0, bandCount - 1)]
+
+    /**
+     * 绘制高度：真实频段能量叠加钟形包络，中频最高、两端渐低。
+     * 真实音乐能量多集中在中低频，直接画平直频谱两端参差；包络只做视觉塑形，不改变分析数据。
+     */
+    fun level(index: Int): Float {
+        val clamped = index.coerceIn(0, bandCount - 1)
+        val position = (clamped + 0.5f) / bandCount
+        val bell = sin(Math.PI * position).toFloat().coerceAtLeast(0f).pow(0.65f)
+        return levels[clamped] * (0.22f + 0.78f * bell)
+    }
 
     fun colorAt(index: Int, count: Int, valueShift: Float = 0f, extraAlpha: Float = 1f): Color {
         val fraction = (index.toFloat() / count.coerceAtLeast(1)).coerceIn(0f, 1f)
@@ -122,12 +134,13 @@ internal fun AudioSpectrumVisualizer(
         dynamic = colorMode == AudioSpectrumColorMode.Dynamic,
     )
     val widthDp = barWidth.widthDp
+    val fill = barWidth.fillFraction
     Box(modifier) {
         Canvas(Modifier.fillMaxSize()) {
             when (style) {
                 AudioSpectrumStyle.Off -> Unit
-                AudioSpectrumStyle.Bars -> drawBars(painting, widthDp)
-                AudioSpectrumStyle.Mirror -> drawMirrorBars(painting, widthDp)
+                AudioSpectrumStyle.Bars -> drawBars(painting, fill)
+                AudioSpectrumStyle.Mirror -> drawMirrorBars(painting, fill)
                 AudioSpectrumStyle.Wave -> drawWave(painting, widthDp)
                 AudioSpectrumStyle.Radial -> drawRadial(painting, widthDp)
             }
@@ -135,16 +148,15 @@ internal fun AudioSpectrumVisualizer(
     }
 }
 
-private fun DrawScope.barMetrics(count: Int, widthDp: Int): Pair<Float, Float> {
+private fun DrawScope.barMetrics(count: Int, fillFraction: Float): Pair<Float, Float> {
     val slot = size.width / count
-    val gap = 3.dp.toPx()
-    val width = minOf(widthDp.dp.toPx(), slot - gap).coerceAtLeast(1f)
+    val width = (slot * fillFraction).coerceAtLeast(1f)
     return slot to width
 }
 
-private fun DrawScope.drawBars(painting: SpectrumPainting, widthDp: Int) {
+private fun DrawScope.drawBars(painting: SpectrumPainting, fill: Float) {
     val count = painting.bandCount
-    val (slot, barWidth) = barMetrics(count, widthDp)
+    val (slot, barWidth) = barMetrics(count, fill)
     for (index in 0 until count) {
         val height = (painting.level(index) * size.height).coerceAtLeast(2.dp.toPx())
         val top = size.height - height
@@ -166,9 +178,9 @@ private fun DrawScope.drawBars(painting: SpectrumPainting, widthDp: Int) {
     }
 }
 
-private fun DrawScope.drawMirrorBars(painting: SpectrumPainting, widthDp: Int) {
+private fun DrawScope.drawMirrorBars(painting: SpectrumPainting, fill: Float) {
     val count = painting.bandCount
-    val (slot, barWidth) = barMetrics(count, widthDp)
+    val (slot, barWidth) = barMetrics(count, fill)
     val halfHeight = size.height / 2f
     for (index in 0 until count) {
         val height = (painting.level(index) * halfHeight * 0.94f).coerceAtLeast(2.dp.toPx())
@@ -274,7 +286,7 @@ private fun DrawScope.drawRadial(painting: SpectrumPainting, widthDp: Int) {
         val angle = -Math.PI / 2 + index * (Math.PI * 2 / count)
         val cos = cos(angle).toFloat()
         val sin = sin(angle).toFloat()
-        val length = (painting.level(index) * maxLength).coerceAtLeast(1.5.dp.toPx())
+        val length = (painting.rawLevel(index) * maxLength).coerceAtLeast(1.5.dp.toPx())
         drawLine(
             brush = brush,
             start = Offset(center.x + cos * radius, center.y + sin * radius),
