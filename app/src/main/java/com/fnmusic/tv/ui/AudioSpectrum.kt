@@ -260,7 +260,7 @@ private fun DrawScope.drawRadial(painting: SpectrumPainting, widthDp: Int) {
     val radius = minOf(size.width, size.height) * 0.27f
     val maxLength = minOf(size.width, size.height) * 0.21f
     drawCircle(
-        color = Color.White.copy(alpha = 0.14f * painting.baseAlpha),
+        color = PlayerColors.Border.copy(alpha = 0.45f * painting.baseAlpha),
         radius = radius,
         center = center,
         style = Stroke(width = 1.dp.toPx()),

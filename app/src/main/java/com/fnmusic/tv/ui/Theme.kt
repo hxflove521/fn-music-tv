@@ -140,6 +140,7 @@ object FnColors {
 @Composable
 fun FnMusicTheme(darkTheme: Boolean = true, content: @Composable () -> Unit) {
     FnColors.applyTheme(darkTheme)
+    PlayerColors.applyTheme(darkTheme)
     val scheme = if (darkTheme) {
         darkColorScheme(
             primary = FnColors.Coral,

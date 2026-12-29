@@ -132,18 +132,201 @@ import kotlin.math.pow
 import kotlin.math.sqrt
 import kotlin.random.Random
 
+private data class PlayerPalette(
+    val Background: Color,
+    val Text: Color,
+    val Muted: Color,
+    val Control: Color,
+    val Border: Color,
+    val Selected: Color,
+    val SelectedFocused: Color,
+    val Scrim: Color,
+    val BottomFade: Color,
+    val BottomScrimMid: Color,
+    val BottomScrimEnd: Color,
+    val OverlayScrim: Color,
+    val Panel: Color,
+    val PanelBorder: Color,
+    val RowHighlight: Color,
+    val RowFocusHighlight: Color,
+    val RowPressedHighlight: Color,
+    val RowCurrentBorder: Color,
+    val RowFocusBorder: Color,
+    val RowPressedBorder: Color,
+    val ProgressTrack: Color,
+    val ProgressThumb: Color,
+    val TickText: Color,
+    val EmphasizedContainer: Color,
+    val EmphasizedContent: Color,
+    val LyricsScrimTop: Color,
+    val LyricsScrimMid: Color,
+    val LyricsScrimBottom: Color,
+    val ArtworkAlpha: Float,
+)
+
+private val DarkPlayerPalette = PlayerPalette(
+    Background = Color(0xFF101214),
+    Text = Color(0xFFF4F2EC),
+    Muted = Color(0xFFA9ADB4),
+    Control = Color(0xFF292D31),
+    Border = Color(0xFF454B4D),
+    Selected = Color(0xFF4B3936),
+    SelectedFocused = Color(0xFF513B37),
+    Scrim = Color.Black.copy(alpha = 0.25f),
+    BottomFade = Color.Black.copy(alpha = 0.22f),
+    BottomScrimMid = Color(0x2B090D0C),
+    BottomScrimEnd = Color(0xA3090D0C),
+    OverlayScrim = Color.Black.copy(alpha = 0.34f),
+    Panel = Color(0xF20B0F0E),
+    PanelBorder = Color.White.copy(alpha = 0.16f),
+    RowHighlight = Color.White.copy(alpha = 0.055f),
+    RowFocusHighlight = Color.White.copy(alpha = 0.075f),
+    RowPressedHighlight = Color.White.copy(alpha = 0.10f),
+    RowCurrentBorder = Color.White.copy(alpha = 0.30f),
+    RowFocusBorder = Color.White.copy(alpha = 0.86f),
+    RowPressedBorder = Color.White.copy(alpha = 0.72f),
+    ProgressTrack = Color.White.copy(alpha = 0.28f),
+    ProgressThumb = Color.White,
+    TickText = Color.White.copy(alpha = 0.72f),
+    EmphasizedContainer = Color(0x66382A27),
+    EmphasizedContent = Color(0xFFF0D9D1),
+    LyricsScrimTop = Color(0xC2080B0A),
+    LyricsScrimMid = Color(0xA80A0E0D),
+    LyricsScrimBottom = Color(0xE8070A09),
+    ArtworkAlpha = 0.42f,
+)
+
+private val LightPlayerPalette = PlayerPalette(
+    Background = Color(0xFFF6F4F0),
+    Text = Color(0xFF1C2024),
+    Muted = Color(0xFF636B74),
+    Control = Color(0xFFECEFF2),
+    Border = Color(0xFFCBD1D8),
+    Selected = Color(0xFFFBE3DC),
+    SelectedFocused = Color(0xFFF6CFC3),
+    Scrim = Color.White.copy(alpha = 0.18f),
+    BottomFade = Color.White.copy(alpha = 0.35f),
+    BottomScrimMid = Color(0x66F6F4F0),
+    BottomScrimEnd = Color(0xF2F6F4F0),
+    OverlayScrim = Color.Black.copy(alpha = 0.12f),
+    Panel = Color(0xF7FFFFFF),
+    PanelBorder = Color(0xFFCBD1D8),
+    RowHighlight = Color(0xFFFBE3DC),
+    RowFocusHighlight = Color(0xFFF6CFC3),
+    RowPressedHighlight = Color(0xFFF1D8D0),
+    RowCurrentBorder = Color(0x8CE45B3C),
+    RowFocusBorder = Color(0xFFE45B3C),
+    RowPressedBorder = Color(0xD9E45B3C),
+    ProgressTrack = Color(0xFFCBD1D8),
+    ProgressThumb = Color(0xFFE45B3C),
+    TickText = Color(0xFF636B74),
+    EmphasizedContainer = Color(0x33E45B3C),
+    EmphasizedContent = Color(0xFFB5432A),
+    LyricsScrimTop = Color(0xE0F6F4F0),
+    LyricsScrimMid = Color(0xD0F6F4F0),
+    LyricsScrimBottom = Color(0xF2F6F4F0),
+    ArtworkAlpha = 0.14f,
+)
+
 /**
- * 播放页始终叠加在封面与动态氛围之上，文字与控件沿用深色画布的浅色语义，
- * 不随应用白天/黑夜主题翻转，保证任意主题下歌词与按钮都清晰可读。
+ * 播放页随应用白天/黑夜主题切换色板；封面与动态氛围只在黑夜模式下主导背景，
+ * 白天模式与全局浅色画布融合，保证歌词、歌名和控件清晰可读。
  */
-private object PlayerColors {
-    val Background = Color(0xFF101214)
-    val Text = Color(0xFFF4F2EC)
-    val Muted = Color(0xFFA9ADB4)
-    val Control = Color(0xFF292D31)
-    val Border = Color(0xFF454B4D)
-    val Selected = Color(0xFF4B3936)
-    val SelectedFocused = Color(0xFF513B37)
+internal object PlayerColors {
+    var DarkTheme: Boolean by mutableStateOf(true)
+        private set
+    var Background: Color by mutableStateOf(DarkPlayerPalette.Background)
+        private set
+    var Text: Color by mutableStateOf(DarkPlayerPalette.Text)
+        private set
+    var Muted: Color by mutableStateOf(DarkPlayerPalette.Muted)
+        private set
+    var Control: Color by mutableStateOf(DarkPlayerPalette.Control)
+        private set
+    var Border: Color by mutableStateOf(DarkPlayerPalette.Border)
+        private set
+    var Selected: Color by mutableStateOf(DarkPlayerPalette.Selected)
+        private set
+    var SelectedFocused: Color by mutableStateOf(DarkPlayerPalette.SelectedFocused)
+        private set
+    var Scrim: Color by mutableStateOf(DarkPlayerPalette.Scrim)
+        private set
+    var BottomFade: Color by mutableStateOf(DarkPlayerPalette.BottomFade)
+        private set
+    var BottomScrimMid: Color by mutableStateOf(DarkPlayerPalette.BottomScrimMid)
+        private set
+    var BottomScrimEnd: Color by mutableStateOf(DarkPlayerPalette.BottomScrimEnd)
+        private set
+    var OverlayScrim: Color by mutableStateOf(DarkPlayerPalette.OverlayScrim)
+        private set
+    var Panel: Color by mutableStateOf(DarkPlayerPalette.Panel)
+        private set
+    var PanelBorder: Color by mutableStateOf(DarkPlayerPalette.PanelBorder)
+        private set
+    var RowHighlight: Color by mutableStateOf(DarkPlayerPalette.RowHighlight)
+        private set
+    var RowFocusHighlight: Color by mutableStateOf(DarkPlayerPalette.RowFocusHighlight)
+        private set
+    var RowPressedHighlight: Color by mutableStateOf(DarkPlayerPalette.RowPressedHighlight)
+        private set
+    var RowCurrentBorder: Color by mutableStateOf(DarkPlayerPalette.RowCurrentBorder)
+        private set
+    var RowFocusBorder: Color by mutableStateOf(DarkPlayerPalette.RowFocusBorder)
+        private set
+    var RowPressedBorder: Color by mutableStateOf(DarkPlayerPalette.RowPressedBorder)
+        private set
+    var ProgressTrack: Color by mutableStateOf(DarkPlayerPalette.ProgressTrack)
+        private set
+    var ProgressThumb: Color by mutableStateOf(DarkPlayerPalette.ProgressThumb)
+        private set
+    var TickText: Color by mutableStateOf(DarkPlayerPalette.TickText)
+        private set
+    var EmphasizedContainer: Color by mutableStateOf(DarkPlayerPalette.EmphasizedContainer)
+        private set
+    var EmphasizedContent: Color by mutableStateOf(DarkPlayerPalette.EmphasizedContent)
+        private set
+    var LyricsScrimTop: Color by mutableStateOf(DarkPlayerPalette.LyricsScrimTop)
+        private set
+    var LyricsScrimMid: Color by mutableStateOf(DarkPlayerPalette.LyricsScrimMid)
+        private set
+    var LyricsScrimBottom: Color by mutableStateOf(DarkPlayerPalette.LyricsScrimBottom)
+        private set
+    var ArtworkAlpha: Float by mutableStateOf(DarkPlayerPalette.ArtworkAlpha)
+        private set
+
+    internal fun applyTheme(darkTheme: Boolean) {
+        val palette = if (darkTheme) DarkPlayerPalette else LightPlayerPalette
+        DarkTheme = darkTheme
+        Background = palette.Background
+        Text = palette.Text
+        Muted = palette.Muted
+        Control = palette.Control
+        Border = palette.Border
+        Selected = palette.Selected
+        SelectedFocused = palette.SelectedFocused
+        Scrim = palette.Scrim
+        BottomFade = palette.BottomFade
+        BottomScrimMid = palette.BottomScrimMid
+        BottomScrimEnd = palette.BottomScrimEnd
+        OverlayScrim = palette.OverlayScrim
+        Panel = palette.Panel
+        PanelBorder = palette.PanelBorder
+        RowHighlight = palette.RowHighlight
+        RowFocusHighlight = palette.RowFocusHighlight
+        RowPressedHighlight = palette.RowPressedHighlight
+        RowCurrentBorder = palette.RowCurrentBorder
+        RowFocusBorder = palette.RowFocusBorder
+        RowPressedBorder = palette.RowPressedBorder
+        ProgressTrack = palette.ProgressTrack
+        ProgressThumb = palette.ProgressThumb
+        TickText = palette.TickText
+        EmphasizedContainer = palette.EmphasizedContainer
+        EmphasizedContent = palette.EmphasizedContent
+        LyricsScrimTop = palette.LyricsScrimTop
+        LyricsScrimMid = palette.LyricsScrimMid
+        LyricsScrimBottom = palette.LyricsScrimBottom
+        ArtworkAlpha = palette.ArtworkAlpha
+    }
 }
 
 private data class PlayerArtworkDecodeRequest(
@@ -317,9 +500,15 @@ internal fun ImmersivePlayer(
         continuity = visualContinuity,
     )
     val artworkBitmap = artwork?.bitmap
-    val ambienceColor = artwork?.ambienceColor ?: fallbackAmbienceColor()
-    val spectrumAccent = androidx.compose.ui.graphics.lerp(FnColors.Teal, ambienceColor, 0.35f)
-    val posterPanelColor = artwork?.posterSurfaceColor ?: posterSurfaceColor(ambienceColor)
+    val rawAmbienceColor = artwork?.ambienceColor ?: fallbackAmbienceColor()
+    val ambienceColor = if (PlayerColors.DarkTheme) rawAmbienceColor else {
+        androidx.compose.ui.graphics.lerp(rawAmbienceColor, FnColors.Background, 0.82f)
+    }
+    val spectrumAccent = androidx.compose.ui.graphics.lerp(FnColors.Teal, rawAmbienceColor, 0.35f)
+    val rawPosterPanelColor = artwork?.posterSurfaceColor ?: posterSurfaceColor(rawAmbienceColor)
+    val posterPanelColor = if (PlayerColors.DarkTheme) rawPosterPanelColor else {
+        androidx.compose.ui.graphics.lerp(rawPosterPanelColor, FnColors.Background, 0.88f)
+    }
     val previousEnabled = playback.canPrevious && !playback.roamBusy
     val nextEnabled = playback.canNext && !playback.roamBusy
     val statusRetryAvailable = playerStatus(
@@ -636,11 +825,10 @@ private fun PlayerBackdrop(targetColor: Color, modifier: Modifier = Modifier) {
                 1f to rightColor,
             ),
         )
-        drawRect(Color.Black.copy(alpha = 0.25f))
-        drawRect(Color.White.copy(alpha = 0.025f))
+        drawRect(PlayerColors.Scrim)
         drawRect(
             brush = Brush.verticalGradient(
-                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.22f)),
+                colors = listOf(Color.Transparent, PlayerColors.BottomFade),
                 startY = size.height * 0.55f,
                 endY = size.height,
             ),
@@ -929,7 +1117,7 @@ private fun PlayerLyricsLayout(stage: PlayerStage) {
                 Box(
                     Modifier.size(56.dp)
                         .clip(RoundedCornerShape(6.dp))
-                        .border(0.75.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(6.dp)),
+                        .border(0.75.dp, PlayerColors.Border, RoundedCornerShape(6.dp)),
                 ) {
                     if (stage.artworkBitmap != null) {
                         Image(
@@ -1062,9 +1250,9 @@ private fun LyricsStageBackdrop(
     Box(
         Modifier.fillMaxSize().background(
             Brush.verticalGradient(
-                0f to Color(0xC2080B0A),
-                0.45f to Color(0xA80A0E0D),
-                1f to Color(0xE8070A09),
+                0f to PlayerColors.LyricsScrimTop,
+                0.45f to PlayerColors.LyricsScrimMid,
+                1f to PlayerColors.LyricsScrimBottom,
             ),
         ),
     )
@@ -1077,7 +1265,7 @@ private fun LyricsBackdropArtwork(artworkBitmap: Bitmap?) {
     Image(
         artworkBitmap.asImageBitmap(),
         null,
-        Modifier.fillMaxSize().graphicsLayer { alpha = 0.42f },
+        Modifier.fillMaxSize().graphicsLayer { alpha = PlayerColors.ArtworkAlpha },
         contentScale = ContentScale.Crop,
     )
 }
@@ -1567,10 +1755,10 @@ internal fun PlaybackQueueOverlay(
             requestedFocusKey = relocationKey
         }
     }
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.34f))) {
+    Box(Modifier.fillMaxSize().background(PlayerColors.OverlayScrim)) {
         Column(
             Modifier.fillMaxHeight().fillMaxWidth(0.43f).align(Alignment.CenterEnd)
-                .background(Color(0xF3121717)).padding(horizontal = 24.dp, vertical = 28.dp),
+                .background(PlayerColors.Panel).padding(horizontal = 24.dp, vertical = 28.dp),
         ) {
             Text("当前播放 ($loadedCount)", fontSize = 25.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(18.dp))
@@ -1616,23 +1804,23 @@ internal fun PlaybackQueueOverlay(
                             shape = ButtonDefaults.shape(rowShape, rowShape, rowShape, rowShape, rowShape),
                             scale = ButtonDefaults.scale(focusedScale = 1f),
                             colors = ButtonDefaults.colors(
-                                containerColor = if (item.isCurrent) Color.White.copy(alpha = 0.055f) else Color.Transparent,
+                                containerColor = if (item.isCurrent) PlayerColors.RowHighlight else Color.Transparent,
                                 contentColor = PlayerColors.Text,
-                                focusedContainerColor = Color.White.copy(alpha = 0.075f),
+                                focusedContainerColor = PlayerColors.RowFocusHighlight,
                                 focusedContentColor = PlayerColors.Text,
-                                pressedContainerColor = Color.White.copy(alpha = 0.10f),
+                                pressedContainerColor = PlayerColors.RowPressedHighlight,
                                 pressedContentColor = PlayerColors.Text,
                             ),
                             border = ButtonDefaults.border(
                                 border = Border(
                                     BorderStroke(
                                         1.dp,
-                                        if (item.isCurrent) Color.White.copy(alpha = 0.30f) else Color.Transparent,
+                                        if (item.isCurrent) PlayerColors.RowCurrentBorder else Color.Transparent,
                                     ),
                                     shape = rowShape,
                                 ),
-                                focusedBorder = Border(BorderStroke(1.25.dp, Color.White.copy(alpha = 0.86f)), shape = rowShape),
-                                pressedBorder = Border(BorderStroke(1.25.dp, Color.White.copy(alpha = 0.72f)), shape = rowShape),
+                                focusedBorder = Border(BorderStroke(1.25.dp, PlayerColors.RowFocusBorder), shape = rowShape),
+                                pressedBorder = Border(BorderStroke(1.25.dp, PlayerColors.RowPressedBorder), shape = rowShape),
                             ),
                             contentPadding = PaddingValues(0.dp),
                         ) {
@@ -1703,14 +1891,14 @@ internal fun PlaybackQueueOverlay(
                             colors = ButtonDefaults.colors(
                                 containerColor = Color.Transparent,
                                 contentColor = PlayerColors.Muted.copy(alpha = 0.82f),
-                                focusedContainerColor = Color.White.copy(alpha = 0.10f),
+                                focusedContainerColor = PlayerColors.RowPressedHighlight,
                                 focusedContentColor = FnColors.Coral,
-                                pressedContainerColor = Color.White.copy(alpha = 0.14f),
+                                pressedContainerColor = PlayerColors.RowPressedHighlight,
                                 pressedContentColor = FnColors.Coral,
                             ),
                             border = ButtonDefaults.border(
-                                focusedBorder = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.34f)), shape = rowShape),
-                                pressedBorder = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)), shape = rowShape),
+                                focusedBorder = Border(BorderStroke(1.dp, PlayerColors.RowFocusBorder), shape = rowShape),
+                                pressedBorder = Border(BorderStroke(1.dp, PlayerColors.RowPressedBorder), shape = rowShape),
                             ),
                             contentPadding = PaddingValues(0.dp),
                         ) {
@@ -1812,8 +2000,8 @@ internal fun PlayerControlOverlay(
             .background(
                 Brush.verticalGradient(
                     0f to Color.Transparent,
-                    0.38f to Color(0x2B090D0C),
-                    1f to Color(0xA3090D0C),
+                    0.38f to PlayerColors.BottomScrimMid,
+                    1f to PlayerColors.BottomScrimEnd,
                 ),
             )
             .padding(start = 47.dp, top = 8.dp, end = 47.dp, bottom = 8.dp),
@@ -1869,18 +2057,18 @@ internal fun PlayerControlOverlay(
         ) {
             val centerY = size.height / 2f
             val playedX = size.width * fraction
-            drawLine(Color.White.copy(alpha = 0.28f), androidx.compose.ui.geometry.Offset(0f, centerY), androidx.compose.ui.geometry.Offset(size.width, centerY), 2.dp.toPx(), StrokeCap.Round)
+            drawLine(PlayerColors.ProgressTrack, androidx.compose.ui.geometry.Offset(0f, centerY), androidx.compose.ui.geometry.Offset(size.width, centerY), 2.dp.toPx(), StrokeCap.Round)
             drawLine(FnColors.Coral, androidx.compose.ui.geometry.Offset(0f, centerY), androidx.compose.ui.geometry.Offset(playedX, centerY), 2.dp.toPx(), StrokeCap.Round)
             if (progressFocused) drawCircle(FnColors.Coral.copy(alpha = 0.24f), 8.dp.toPx(), androidx.compose.ui.geometry.Offset(playedX, centerY))
-            drawCircle(Color.White, if (progressFocused) 5.dp.toPx() else 3.5.dp.toPx(), androidx.compose.ui.geometry.Offset(playedX, centerY))
+            drawCircle(PlayerColors.ProgressThumb, if (progressFocused) 5.dp.toPx() else 3.5.dp.toPx(), androidx.compose.ui.geometry.Offset(playedX, centerY))
         }
         Row(
             Modifier.fillMaxWidth().height(12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Top,
         ) {
-            Text(formatDuration(positionMs), color = Color.White.copy(alpha = 0.72f), fontSize = 9.sp, lineHeight = 10.sp)
-            Text(formatDuration(durationMs), color = Color.White.copy(alpha = 0.72f), fontSize = 9.sp, lineHeight = 10.sp, maxLines = 1)
+            Text(formatDuration(positionMs), color = PlayerColors.TickText, fontSize = 9.sp, lineHeight = 10.sp)
+            Text(formatDuration(durationMs), color = PlayerColors.TickText, fontSize = 9.sp, lineHeight = 10.sp, maxLines = 1)
         }
         Box(Modifier.fillMaxWidth().weight(1f)) {
             Row(
@@ -2071,16 +2259,16 @@ private fun PlayerSideActionButton(
                 },
             scale = ButtonDefaults.scale(focusedScale = 1.1f),
             colors = ButtonDefaults.colors(
-                containerColor = if (emphasized) Color(0x66382A27) else Color.Transparent,
+                containerColor = if (emphasized) PlayerColors.EmphasizedContainer else Color.Transparent,
                 contentColor = when {
                     selected -> Color(0xFFFF3B4D)
-                    emphasized -> Color(0xFFF0D9D1)
+                    emphasized -> PlayerColors.EmphasizedContent
                     else -> PlayerColors.Text
                 },
-                focusedContainerColor = if (selected) Color(0xFFF8F3EE) else FnColors.Coral,
-                focusedContentColor = if (selected) Color(0xFFFF3B4D) else PlayerColors.Background,
-                pressedContainerColor = if (selected) Color(0xFFEDE7E2) else FnColors.Coral,
-                pressedContentColor = if (selected) Color(0xFFFF3B4D) else PlayerColors.Background,
+                focusedContainerColor = if (selected) FnColors.Surface else FnColors.Coral,
+                focusedContentColor = if (selected) Color(0xFFFF3B4D) else FnColors.CheckText,
+                pressedContainerColor = if (selected) FnColors.Surface else FnColors.Coral,
+                pressedContentColor = if (selected) Color(0xFFFF3B4D) else FnColors.CheckText,
             ),
             contentPadding = PaddingValues(0.dp),
         ) {
@@ -2255,8 +2443,8 @@ private fun PlayerStylePicker(
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         Column(
             Modifier.padding(bottom = 136.dp)
-                .background(Color(0xF20B0F0E), RoundedCornerShape(10.dp))
-                .border(0.75.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(10.dp))
+                .background(PlayerColors.Panel, RoundedCornerShape(10.dp))
+                .border(0.75.dp, PlayerColors.PanelBorder, RoundedCornerShape(10.dp))
                 .padding(horizontal = 18.dp, vertical = 13.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

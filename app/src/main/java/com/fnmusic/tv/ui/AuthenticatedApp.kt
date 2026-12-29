@@ -406,7 +406,7 @@ private fun SegmentedLibraryTabs(
         modifier = Modifier
             .size(width = 162.dp, height = 49.dp)
             .background(FnColors.Surface, containerShape)
-            .border(0.5.dp, Color.White.copy(alpha = 0.12f), containerShape)
+            .border(0.5.dp, FnColors.Border.copy(alpha = 0.6f), containerShape)
             .padding(3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1704,6 +1704,55 @@ private fun RowScope.HomeEntrySlot(
 /** “最近在听”卡片高度；卡片里的 CD 直径按它的 80% 计算（150dp → 120dp）。 */
 private val RecentListeningCardHeight = 150.dp
 
+private data class HomeCardSurface(
+    val background: Brush,
+    val onText: Color,
+    val border: Color,
+    val overlay: Brush? = null,
+)
+
+@Composable
+private fun homeCardSurface(kind: HomeArtworkKind): HomeCardSurface {
+    if (!PlayerColors.DarkTheme) {
+        val background = when (kind) {
+            HomeArtworkKind.Roam -> Brush.horizontalGradient(listOf(Color(0xFFE6F2ED), Color(0xFFF3F8F5)))
+            HomeArtworkKind.Favorites -> Brush.horizontalGradient(listOf(Color(0xFFFCEBE5), Color(0xFFFFF4F0)))
+            HomeArtworkKind.Collection,
+            HomeArtworkKind.RecentPlayed,
+            HomeArtworkKind.PlaylistGrid,
+            -> Brush.horizontalGradient(listOf(Color(0xFFECF0F4), Color(0xFFF8F7F3)))
+        }
+        return HomeCardSurface(
+            background = background,
+            onText = FnColors.Text,
+            border = FnColors.Border.copy(alpha = 0.7f),
+            overlay = Brush.horizontalGradient(
+                0f to Color(0xE6F6F4F0),
+                0.42f to Color(0x80F6F4F0),
+                1f to Color(0x1AF6F4F0),
+            ),
+        )
+    }
+    val background = when (kind) {
+        HomeArtworkKind.Roam -> Brush.horizontalGradient(listOf(Color(0xFF071D19), Color(0xFF102823)))
+        HomeArtworkKind.Favorites -> Brush.horizontalGradient(listOf(Color(0xFF1C1110), Color(0xFF2A1615)))
+        HomeArtworkKind.Collection,
+        HomeArtworkKind.RecentPlayed,
+        HomeArtworkKind.PlaylistGrid,
+        -> Brush.horizontalGradient(listOf(Color(0xFF17201E), Color(0xFF22302D)))
+    }
+    return HomeCardSurface(
+        background = background,
+        onText = Color(0xFFF4F2EC),
+        border = Color.White.copy(alpha = 0.05f),
+        overlay = Brush.horizontalGradient(
+            0f to Color.Black.copy(alpha = 0.27f),
+            0.38f to Color.Black.copy(alpha = 0.06f),
+            1f to Color.Black.copy(alpha = 0.13f),
+        ),
+    )
+}
+
 /**
  * “听点什么”的第一张卡（有当前播放时）：左上角是“最近在听”图标（与其它卡片同坐标），
  * 左下角是文字标签，卡片中间是旋转的 CD（播放时转、暂停停），CD 右侧是歌曲名与演唱者两行。
@@ -1718,7 +1767,7 @@ private fun RecentListeningCard(
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(8.dp)
-    val background = Brush.horizontalGradient(listOf(Color(0xFF17201E), Color(0xFF22302D)))
+    val surface = homeCardSurface(HomeArtworkKind.RecentPlayed)
     // CD 直径取卡片高度的 80%，封面与中心孔按同一比例放大
     val discSize = RecentListeningCardHeight * 0.8f
     Button(
@@ -1728,20 +1777,20 @@ private fun RecentListeningCard(
         scale = ButtonDefaults.scale(focusedScale = 1.018f),
         colors = ButtonDefaults.colors(
             containerColor = Color.Transparent,
-            contentColor = Color(0xFFF4F2EC),
+            contentColor = surface.onText,
             focusedContainerColor = Color.Transparent,
-            focusedContentColor = Color(0xFFF4F2EC),
+            focusedContentColor = surface.onText,
             pressedContainerColor = Color.Transparent,
-            pressedContentColor = Color(0xFFF4F2EC),
+            pressedContentColor = surface.onText,
         ),
         border = ButtonDefaults.border(
-            border = Border(BorderStroke(0.5.dp, Color.White.copy(alpha = 0.05f)), shape = shape),
+            border = Border(BorderStroke(0.5.dp, surface.border), shape = shape),
             focusedBorder = Border(BorderStroke(1.5.dp, FnColors.Coral), shape = shape),
             pressedBorder = Border(BorderStroke(1.5.dp, FnColors.Coral), shape = shape),
         ),
         contentPadding = PaddingValues(0.dp),
     ) {
-        Box(Modifier.fillMaxSize().background(background)) {
+        Box(Modifier.fillMaxSize().background(surface.background)) {
             // 左上角：与其它卡片完全同一坐标基准的“最近在听”图标
             FeatureGlyph(
                 kind = HomeArtworkKind.RecentPlayed,
@@ -1787,7 +1836,7 @@ private fun RecentListeningCard(
                     )
                     Text(
                         artist.ifBlank { "未知演唱者" },
-                        color = Color(0xFFF4F2EC).copy(alpha = 0.62f),
+                        color = surface.onText.copy(alpha = 0.62f),
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
                         maxLines = 1,
@@ -1868,16 +1917,8 @@ private fun HomeFeatureCard(
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(8.dp)
-    // 功能卡片是深色艺术画布，文字恒为浅色，不随昼夜主题翻转。
-    val onArtworkText = Color(0xFFF4F2EC)
-    val background = when (kind) {
-        HomeArtworkKind.Roam -> Brush.horizontalGradient(listOf(Color(0xFF071D19), Color(0xFF102823)))
-        HomeArtworkKind.Favorites -> Brush.horizontalGradient(listOf(Color(0xFF1C1110), Color(0xFF2A1615)))
-        HomeArtworkKind.Collection,
-        HomeArtworkKind.RecentPlayed,
-        HomeArtworkKind.PlaylistGrid,
-        -> Brush.horizontalGradient(listOf(Color(0xFF17201E), Color(0xFF22302D)))
-    }
+    val surface = homeCardSurface(kind)
+    val onArtworkText = surface.onText
     Button(
         onClick = onClick,
         modifier = modifier.height(150.dp),
@@ -1885,32 +1926,22 @@ private fun HomeFeatureCard(
         scale = ButtonDefaults.scale(focusedScale = 1.018f),
         colors = ButtonDefaults.colors(
             containerColor = Color.Transparent,
-            contentColor = Color(0xFFF4F2EC),
+            contentColor = surface.onText,
             focusedContainerColor = Color.Transparent,
-            focusedContentColor = Color(0xFFF4F2EC),
+            focusedContentColor = surface.onText,
             pressedContainerColor = Color.Transparent,
-            pressedContentColor = Color(0xFFF4F2EC),
+            pressedContentColor = surface.onText,
         ),
         border = ButtonDefaults.border(
-            border = Border(BorderStroke(0.5.dp, Color.White.copy(alpha = 0.05f)), shape = shape),
+            border = Border(BorderStroke(0.5.dp, surface.border), shape = shape),
             focusedBorder = Border(BorderStroke(1.5.dp, FnColors.Coral), shape = shape),
             pressedBorder = Border(BorderStroke(1.5.dp, FnColors.Coral), shape = shape),
         ),
         contentPadding = PaddingValues(0.dp),
     ) {
-        Box(Modifier.fillMaxSize().background(background)) {
+        Box(Modifier.fillMaxSize().background(surface.background)) {
             FeatureCoverDeck(kind, artwork, Modifier.fillMaxSize())
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.horizontalGradient(
-                            0f to Color.Black.copy(alpha = 0.27f),
-                            0.38f to Color.Black.copy(alpha = 0.06f),
-                            1f to Color.Black.copy(alpha = 0.13f),
-                        ),
-                    ),
-            )
+            surface.overlay?.let { overlay -> Box(Modifier.fillMaxSize().background(overlay)) }
             FeatureGlyph(
                 kind = kind,
                 modifier = Modifier.align(Alignment.TopStart).padding(start = 20.dp, top = 18.dp).size(48.dp),
@@ -1965,7 +1996,11 @@ private fun FeatureCoverDeck(
                         shape = artworkShape
                         clip = true
                     }
-                    .border(0.5.dp, Color.White.copy(alpha = 0.22f), artworkShape),
+                    .border(
+                        0.5.dp,
+                        if (PlayerColors.DarkTheme) Color.White.copy(alpha = 0.22f) else FnColors.Border,
+                        artworkShape,
+                    ),
             ) {
                 val coverId = item.coverId
                 if (coverId != null) {
@@ -1981,7 +2016,10 @@ private fun FeatureCoverDeck(
                             Box(
                                 Modifier
                                     .fillMaxSize()
-                                    .background(Color(0xFF242927), artworkShape),
+                                    .background(
+                                        if (PlayerColors.DarkTheme) Color(0xFF242927) else FnColors.Control,
+                                        artworkShape,
+                                    ),
                             )
                         },
                     )
@@ -2062,7 +2100,11 @@ private fun FeatureGlyph(
     Box(
         modifier
             .background(FnColors.IconBackdrop.copy(alpha = 0.92f), CircleShape)
-            .border(0.5.dp, Color.White.copy(alpha = 0.14f), CircleShape),
+            .border(
+                0.5.dp,
+                if (PlayerColors.DarkTheme) Color.White.copy(alpha = 0.14f) else FnColors.Border.copy(alpha = 0.7f),
+                CircleShape,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         if (kind == HomeArtworkKind.RecentPlayed || kind == HomeArtworkKind.PlaylistGrid) {
@@ -2502,15 +2544,23 @@ private fun ServerChip(serverName: String) {
         modifier = Modifier
             .widthIn(max = 132.dp)
             .height(18.dp)
-            .border(0.5.dp, Color.White.copy(alpha = 0.17f), shape)
+            .border(
+                0.5.dp,
+                if (PlayerColors.DarkTheme) Color.White.copy(alpha = 0.17f) else FnColors.Border,
+                shape,
+            )
             .padding(horizontal = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ProfileGlyphCanvas(ProfileGlyph.Server, Modifier.size(11.dp), Color(0xFF9FA5A8))
+        ProfileGlyphCanvas(
+            ProfileGlyph.Server,
+            Modifier.size(11.dp),
+            if (PlayerColors.DarkTheme) Color(0xFF9FA5A8) else FnColors.Muted,
+        )
         Spacer(Modifier.width(5.dp))
         Text(
             serverName.ifBlank { "NAS" },
-            color = Color(0xFFB7BBBE),
+            color = if (PlayerColors.DarkTheme) Color(0xFFB7BBBE) else FnColors.Muted,
             fontSize = 10.sp,
             lineHeight = 11.sp,
             maxLines = 1,
@@ -2537,14 +2587,14 @@ private fun ProfileActionButton(
         scale = ButtonDefaults.scale(focusedScale = 1.035f),
         colors = ButtonDefaults.colors(
             containerColor = Color.Transparent,
-            contentColor = Color(0xFFC7CACC),
+            contentColor = FnColors.Text,
             focusedContainerColor = FnColors.Coral.copy(alpha = 0.08f),
             focusedContentColor = FnColors.Coral,
             pressedContainerColor = FnColors.Coral.copy(alpha = 0.13f),
             pressedContentColor = FnColors.Coral,
         ),
         border = ButtonDefaults.border(
-            border = Border(BorderStroke(0.5.dp, Color.White.copy(alpha = 0.14f)), shape = shape),
+            border = Border(BorderStroke(0.5.dp, FnColors.Border), shape = shape),
             focusedBorder = Border(BorderStroke(1.2.dp, FnColors.Coral), shape = shape),
             pressedBorder = Border(BorderStroke(1.2.dp, FnColors.Coral), shape = shape),
         ),
@@ -3512,9 +3562,9 @@ private fun FolderBrowser(
             }
         }
         Spacer(Modifier.height(18.dp))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.12f)))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(FnColors.Divider))
         DetailTrackColumnHeader()
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.09f)))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(FnColors.Divider.copy(alpha = 0.8f)))
         val currentError = error
         LazyColumn(Modifier.weight(1f)) {
             if (currentError != null) {
@@ -3956,10 +4006,10 @@ private fun DetailTrackCollection(
             }
         }
         Spacer(Modifier.height(18.dp))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.12f)))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(FnColors.Divider))
         if (showTrackList) {
             DetailTrackColumnHeader()
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.09f)))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(FnColors.Divider.copy(alpha = 0.8f)))
             LazyColumn(Modifier.weight(1f), state = listState) {
                 if (error != null) {
                     item { InlineError(error) }
