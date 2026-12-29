@@ -153,7 +153,7 @@ internal val SCAN_CONFIG_PAGE_HTML: String = """
       var state = null;
 
       var STYLES = [["Cover", "CD 转盘"], ["Poster", "大海报"], ["Lyrics", "全屏歌词"]];
-      var SPECTRA = [["Off", "关闭"], ["Bars", "律动柱"], ["Mirror", "镜像柱"], ["Wave", "流动波"], ["Radial", "环形光环"]];
+      var SPECTRA = [["Off", "关闭"], ["Bars", "律动柱"], ["Dots", "点阵"], ["Wave", "流动波"], ["Radial", "环形光环"]];
       var SPECTRUM_COLORS = [["Theme", "主题色"], ["Dynamic", "动态彩色"]];
       var SPECTRUM_BAR_WIDTHS = [["Thin", "细"], ["Medium", "标准"], ["Thick", "粗"]];
       var SIZES = [["Small", "小"], ["Medium", "标准"], ["Large", "大"], ["ExtraLarge", "特大"]];

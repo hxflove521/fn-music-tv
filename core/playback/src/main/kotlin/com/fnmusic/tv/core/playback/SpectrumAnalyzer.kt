@@ -33,6 +33,7 @@ internal class SpectrumAnalyzer(
     private val smoothed = FloatArray(bandCount)
     private val target = FloatArray(bandCount)
     private val bandDb = FloatArray(bandCount)
+    private var referenceDb = MIN_REFERENCE_DB
 
     /** 分析一窗单声道采样并更新平滑后的频段能量；采样不足时补零。 */
     fun analyze(samples: FloatArray, sampleRateHz: Int): FloatArray {
@@ -67,8 +68,14 @@ internal class SpectrumAnalyzer(
             bandDb[band] = db
             if (db > loudestDb) loudestDb = db
         }
-        // 自动增益：以当前帧最强频段为参考，向下保留 36dB 动态范围；静音时门限压到 0。
-        val referenceDb = loudestDb.coerceIn(MIN_REFERENCE_DB, MAX_REFERENCE_DB)
+        // 自动增益：以当前帧最强频段为参考，并对参考值做慢速平滑，避免整体忽高忽低；
+        // 向下保留 36dB 动态范围，静音时门限压到 0。
+        val clampedReference = loudestDb.coerceIn(MIN_REFERENCE_DB, MAX_REFERENCE_DB)
+        referenceDb = when {
+            referenceDb <= MIN_REFERENCE_DB -> clampedReference
+            clampedReference > referenceDb -> referenceDb + (clampedReference - referenceDb) * 0.30f
+            else -> referenceDb + (clampedReference - referenceDb) * 0.08f
+        }
         for (band in 0 until bandCount) {
             target[band] = ((bandDb[band] - (referenceDb - DYNAMIC_RANGE_DB)) / DYNAMIC_RANGE_DB)
                 .coerceIn(0f, 1f)
@@ -76,9 +83,10 @@ internal class SpectrumAnalyzer(
         for (band in 0 until bandCount) {
             val previous = smoothed[band]
             val next = target[band]
+            // 放慢起落速度：上升约 0.28、回落约 0.88，避免柱形高频抖动晃眼。
             smoothed[band] = when {
-                next > previous -> previous + (next - previous) * 0.55f
-                else -> max(next, previous * 0.80f)
+                next > previous -> previous + (next - previous) * 0.28f
+                else -> max(next, previous * 0.88f)
             }
         }
         return smoothed.copyOf()
@@ -86,6 +94,7 @@ internal class SpectrumAnalyzer(
 
     fun reset(): FloatArray {
         smoothed.fill(0f)
+        referenceDb = MIN_REFERENCE_DB
         return smoothed.copyOf()
     }
 

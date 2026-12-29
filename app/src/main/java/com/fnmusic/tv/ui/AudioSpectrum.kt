@@ -29,6 +29,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 internal val spectrumOpacityChoices = listOf(20, 40, 60, 80, 100)
@@ -37,7 +38,7 @@ internal val spectrumBarWidthChoices = AudioSpectrumBarWidth.entries
 internal fun spectrumStyleLabel(style: AudioSpectrumStyle): String = when (style) {
     AudioSpectrumStyle.Off -> "关闭"
     AudioSpectrumStyle.Bars -> "律动柱"
-    AudioSpectrumStyle.Mirror -> "镜像柱"
+    AudioSpectrumStyle.Dots -> "点阵"
     AudioSpectrumStyle.Wave -> "流动波"
     AudioSpectrumStyle.Radial -> "环形光环"
 }
@@ -124,7 +125,7 @@ internal fun AudioSpectrumVisualizer(
         while (true) {
             val source = AudioSpectrumSource.snapshot()
             frame = SpectrumFrame(if (playing && AudioSpectrumSource.isRecent()) source else FloatArray(source.size))
-            delay(33)
+            delay(40)
         }
     }
     val painting = SpectrumPainting(
@@ -140,7 +141,7 @@ internal fun AudioSpectrumVisualizer(
             when (style) {
                 AudioSpectrumStyle.Off -> Unit
                 AudioSpectrumStyle.Bars -> drawBars(painting, fill)
-                AudioSpectrumStyle.Mirror -> drawMirrorBars(painting, fill)
+                AudioSpectrumStyle.Dots -> drawDots(painting, fill)
                 AudioSpectrumStyle.Wave -> drawWave(painting, widthDp)
                 AudioSpectrumStyle.Radial -> drawRadial(painting, widthDp)
             }
@@ -178,85 +179,81 @@ private fun DrawScope.drawBars(painting: SpectrumPainting, fill: Float) {
     }
 }
 
-private fun DrawScope.drawMirrorBars(painting: SpectrumPainting, fill: Float) {
+private fun DrawScope.drawDots(painting: SpectrumPainting, fill: Float) {
     val count = painting.bandCount
-    val (slot, barWidth) = barMetrics(count, fill)
-    val halfHeight = size.height / 2f
+    val slot = size.width / count
+    val targetDot = (slot * fill * 0.88f).coerceAtLeast(2.dp.toPx())
+    val rows = (size.height / (targetDot * 1.32f)).roundToInt().coerceIn(4, 12)
+    val pitchY = size.height / rows
+    val radius = minOf(targetDot, pitchY * 0.78f) / 2f
     for (index in 0 until count) {
-        val height = (painting.level(index) * halfHeight * 0.94f).coerceAtLeast(2.dp.toPx())
-        val left = index * slot + (slot - barWidth) / 2f
-        val brush = Brush.verticalGradient(
-            colors = listOf(
-                painting.colorAt(index, count, valueShift = -0.2f),
-                painting.colorAt(index, count),
-                painting.colorAt(index, count, valueShift = -0.2f),
-            ),
-            startY = 0f,
-            endY = size.height,
-        )
-        drawRoundRect(
-            brush = brush,
-            topLeft = Offset(left, halfHeight - height),
-            size = Size(barWidth, height * 2f),
-            cornerRadius = CornerRadius(barWidth / 2f),
-        )
+        val centerX = index * slot + slot / 2f
+        val level = painting.level(index).coerceIn(0f, 1f)
+        val color = painting.colorAt(index, count)
+        val litRows = level * rows
+        for (row in 0 until rows) {
+            val centerY = size.height - (row + 0.5f) * pitchY
+            val fillAmount = (litRows - row).coerceIn(0f, 1f)
+            val dotColor = if (fillAmount > 0f) {
+                color.copy(alpha = color.alpha * (0.35f + 0.65f * fillAmount))
+            } else {
+                color.copy(alpha = color.alpha * 0.10f)
+            }
+            drawCircle(color = dotColor, radius = radius, center = Offset(centerX, centerY))
+        }
     }
-    drawLine(
-        color = Color.White.copy(alpha = 0.18f * painting.baseAlpha),
-        start = Offset(0f, halfHeight),
-        end = Offset(size.width, halfHeight),
-        strokeWidth = 0.75.dp.toPx(),
-    )
 }
 
 private fun DrawScope.drawWave(painting: SpectrumPainting, widthDp: Int) {
     val count = painting.bandCount
-    val centerY = size.height / 2f
     val stepX = size.width / (count - 1)
-    fun upperY(index: Int): Float = centerY - amplitude(painting.level(index), centerY)
-    fun lowerY(index: Int): Float = centerY + amplitude(painting.level(index), centerY)
-    val fill = Path().apply {
-        moveTo(0f, upperY(0))
-        for (index in 1 until count) lineTo(index * stepX, upperY(index))
-        for (index in count - 1 downTo 0) lineTo(index * stepX, lowerY(index))
-        close()
+    val maxHeight = size.height * 0.92f
+    fun yAt(index: Int): Float =
+        size.height - (painting.level(index) * maxHeight).coerceAtLeast(1.5.dp.toPx())
+    fun buildPath(closeToBottom: Boolean): Path {
+        val path = Path()
+        var previousX = 0f
+        var previousY = yAt(0)
+        path.moveTo(previousX, previousY)
+        for (index in 1 until count) {
+            val x = index * stepX
+            val y = yAt(index)
+            val midX = (previousX + x) / 2f
+            val midY = (previousY + y) / 2f
+            path.quadraticTo(previousX, previousY, midX, midY)
+            previousX = x
+            previousY = y
+        }
+        path.lineTo(previousX, previousY)
+        if (closeToBottom) {
+            path.lineTo(size.width, size.height)
+            path.lineTo(0f, size.height)
+            path.close()
+        }
+        return path
     }
     val fillBrush = if (painting.isDynamic) {
-        Brush.horizontalGradient(painting.horizontalRainbow(extraAlpha = 0.65f))
+        Brush.horizontalGradient(painting.horizontalRainbow(extraAlpha = 0.55f))
     } else {
         Brush.verticalGradient(
             colors = listOf(
-                painting.colorAt(0, 1, extraAlpha = 0.55f),
-                painting.colorAt(count - 1, 1, extraAlpha = 0.30f),
-                painting.colorAt(0, 1, extraAlpha = 0.55f),
+                painting.colorAt(count / 2, count, extraAlpha = 0.55f),
+                painting.colorAt(count / 2, count, extraAlpha = 0.14f),
             ),
             startY = 0f,
             endY = size.height,
         )
     }
-    drawPath(path = fill, brush = fillBrush)
-    val outline = Path().apply {
-        moveTo(0f, upperY(0))
-        for (index in 1 until count) lineTo(index * stepX, upperY(index))
-    }
+    drawPath(path = buildPath(closeToBottom = true), brush = fillBrush)
     drawPath(
-        path = outline,
+        path = buildPath(closeToBottom = false),
         brush = Brush.horizontalGradient(painting.horizontalRainbow()),
         style = Stroke(
             width = (widthDp * 0.25f).dp.toPx().coerceIn(1.dp.toPx(), 4.dp.toPx()),
             cap = StrokeCap.Round,
         ),
     )
-    drawLine(
-        color = Color.White.copy(alpha = 0.13f * painting.baseAlpha),
-        start = Offset(0f, centerY),
-        end = Offset(size.width, centerY),
-        strokeWidth = 0.75.dp.toPx(),
-    )
 }
-
-private fun DrawScope.amplitude(level: Float, centerY: Float): Float =
-    (level * centerY * 0.92f).coerceAtLeast(1.5.dp.toPx())
 
 private fun DrawScope.drawRadial(painting: SpectrumPainting, widthDp: Int) {
     val center = Offset(size.width / 2f, size.height / 2f)

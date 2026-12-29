@@ -58,7 +58,7 @@ class SpectrumAudioProcessorTest {
         assertArrayEquals(expected, ByteArray(output.remaining()).also { output.get(it) })
         assertTrue(AudioSpectrumSource.isRecent())
         val peak = AudioSpectrumSource.snapshot().maxOrNull()!!
-        assertTrue("peak=$peak", peak > 0.3f)
+        assertTrue("peak=$peak", peak > 0.15f)
 
         processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
         assertFalse(AudioSpectrumSource.isRecent())

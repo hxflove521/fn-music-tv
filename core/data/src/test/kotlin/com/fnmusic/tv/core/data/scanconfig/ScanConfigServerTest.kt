@@ -104,7 +104,7 @@ class ScanConfigServerTest {
                 backgroundUrl = "https://example.com/bg.gif",
                 backgroundKind = LyricsBackgroundKind.Video,
                 backgroundPolicy = LyricsBackgroundPolicy.CoverFirst,
-                spectrumStyle = AudioSpectrumStyle.Mirror,
+                spectrumStyle = AudioSpectrumStyle.Dots,
                 spectrumColorMode = AudioSpectrumColorMode.Theme,
                 spectrumOpacity = 60,
                 spectrumBarWidth = AudioSpectrumBarWidth.Thick,
@@ -123,7 +123,7 @@ class ScanConfigServerTest {
             assertTrue(response.body.contains("\"backgroundUrl\":\"https://example.com/bg.gif\""))
             assertTrue(response.body.contains("\"backgroundKind\":\"Video\""))
             assertTrue(response.body.contains("\"backgroundPolicy\":\"CoverFirst\""))
-            assertTrue(response.body.contains("\"spectrumStyle\":\"Mirror\""))
+            assertTrue(response.body.contains("\"spectrumStyle\":\"Dots\""))
             assertTrue(response.body.contains("\"spectrumColorMode\":\"Theme\""))
             assertTrue(response.body.contains("\"spectrumOpacity\":60"))
             assertTrue(response.body.contains("\"spectrumBarWidth\":\"Thick\""))

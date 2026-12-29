@@ -18,7 +18,7 @@ enum class LyricsFontSize(val scale: Float) {
 enum class LyricsFontFamily { System, Sans, Serif, Custom }
 
 /** 播放器音频频谱样式；[Off] 表示关闭频谱显示。 */
-enum class AudioSpectrumStyle { Off, Bars, Mirror, Wave, Radial }
+enum class AudioSpectrumStyle { Off, Bars, Dots, Wave, Radial }
 
 /** 频谱配色；[Theme] 跟随封面主题色，[Dynamic] 按频段与能量显示彩色。 */
 enum class AudioSpectrumColorMode { Theme, Dynamic }
