@@ -59,6 +59,7 @@ import com.fnmusic.tv.BuildConfig
 import com.fnmusic.tv.R
 import com.fnmusic.tv.core.data.preferences.AppPreferences
 import com.fnmusic.tv.core.model.PlayerStyle
+import com.fnmusic.tv.core.model.preferences.AudioSpectrumBarWidth
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumColorMode
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumStyle
 import com.fnmusic.tv.core.model.preferences.CacheBudget
@@ -90,6 +91,7 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
     val spectrumStyleFocuses = remember { List(AudioSpectrumStyle.entries.size - 1) { FocusRequester() } }
     val spectrumColorFocuses = remember { List(AudioSpectrumColorMode.entries.size) { FocusRequester() } }
     val spectrumOpacityFocuses = remember { List(spectrumOpacityChoices.size) { FocusRequester() } }
+    val spectrumBarWidthFocuses = remember { List(spectrumBarWidthChoices.size) { FocusRequester() } }
     var lastSpectrumStyle by remember { mutableStateOf(
         preferences.spectrumStyle.takeUnless { it == AudioSpectrumStyle.Off } ?: AudioSpectrumStyle.Bars,
     ) }
@@ -252,7 +254,7 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                 SettingsDivider()
                 SettingsRow(
                     label = "频谱色彩",
-                    hint = "动态彩色随频段与时间流动；主题色随封面变化",
+                    hint = "动态彩色随频段与能量变化；主题色随封面变化",
                     height = 68.dp,
                 ) {
                     val spectrumEnabled = preferences.spectrumStyle != AudioSpectrumStyle.Off
@@ -296,7 +298,7 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                                 .width(72.dp)
                                 .focusProperties {
                                     up = spectrumColorFocuses.first()
-                                    down = lyricsSizeFocuses.first()
+                                    down = spectrumBarWidthFocuses.first()
                                     left = spectrumOpacityFocuses.getOrNull(index - 1)
                                         ?: FocusRequester.Cancel
                                     right = spectrumOpacityFocuses.getOrNull(index + 1)
@@ -304,6 +306,36 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                                 }
                                 .focusRequester(spectrumOpacityFocuses[index])
                                 .semantics { contentDescription = "频谱透明度：$percent%" },
+                        )
+                    }
+                }
+                SettingsDivider()
+                SettingsRow(
+                    label = "频谱柱粗细",
+                    hint = "调节播放页底部频谱柱的宽度与线条粗细",
+                    height = 68.dp,
+                ) {
+                    val spectrumEnabled = preferences.spectrumStyle != AudioSpectrumStyle.Off
+                    spectrumBarWidthChoices.forEachIndexed { index, width ->
+                        SettingsChoiceButton(
+                            label = spectrumBarWidthLabel(width),
+                            selected = preferences.spectrumBarWidth == width,
+                            enabled = spectrumEnabled,
+                            onClick = { container.appPreferences.setSpectrumBarWidth(width) },
+                            modifier = Modifier
+                                .width(96.dp)
+                                .focusProperties {
+                                    up = spectrumOpacityFocuses.first()
+                                    down = lyricsSizeFocuses.first()
+                                    left = spectrumBarWidthFocuses.getOrNull(index - 1)
+                                        ?: FocusRequester.Cancel
+                                    right = spectrumBarWidthFocuses.getOrNull(index + 1)
+                                        ?: FocusRequester.Cancel
+                                }
+                                .focusRequester(spectrumBarWidthFocuses[index])
+                                .semantics {
+                                    contentDescription = "频谱柱粗细：${spectrumBarWidthLabel(width)}"
+                                },
                         )
                     }
                 }
@@ -327,7 +359,7 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                                     up = if (preferences.spectrumStyle == AudioSpectrumStyle.Off) {
                                         spectrumToggleFocus
                                     } else {
-                                        spectrumOpacityFocuses.first()
+                                        spectrumBarWidthFocuses.first()
                                     }
                                     down = lyricsFamilyFocuses.first()
                                     left = lyricsSizeFocuses.getOrNull(index - 1) ?: FocusRequester.Cancel

@@ -15,7 +15,7 @@ import kotlin.math.sin
  * 分析过程复用内部缓冲，避免音频线程频繁分配。
  */
 internal class SpectrumAnalyzer(
-    private val fftSize: Int = 512,
+    private val fftSize: Int = 2048,
     private val bandCount: Int = AudioSpectrumSource.BAND_COUNT,
 ) {
     init {
@@ -32,6 +32,7 @@ internal class SpectrumAnalyzer(
     private val bitReversed = IntArray(fftSize) { index -> reverseBits(index) }
     private val smoothed = FloatArray(bandCount)
     private val target = FloatArray(bandCount)
+    private val bandDb = FloatArray(bandCount)
 
     /** 分析一窗单声道采样并更新平滑后的频段能量；采样不足时补零。 */
     fun analyze(samples: FloatArray, sampleRateHz: Int): FloatArray {
@@ -49,6 +50,7 @@ internal class SpectrumAnalyzer(
         val ratio = maxFrequency / minFrequency
         val hzPerBin = sampleRateHz.toFloat() / fftSize
         val lastBin = fftSize / 2 - 1
+        var loudestDb = -120f
         for (band in 0 until bandCount) {
             val low = minFrequency * ratio.pow(band / bandCount.toFloat())
             val high = minFrequency * ratio.pow((band + 1) / bandCount.toFloat())
@@ -59,17 +61,24 @@ internal class SpectrumAnalyzer(
                 val magnitude = hypot(real[bin], imag[bin]) / (fftSize / 2f)
                 if (magnitude > peak) peak = magnitude
             }
-            // 高频能量天然偏低，做轻微倾斜补偿，并映射到 audible dB 区间。
-            val tiltDb = (band / bandCount.toFloat()) * 9f
+            // 高频能量天然偏低，做轻微倾斜补偿后记录 dB；随后按当前帧最强频段自动归一化。
+            val tiltDb = (band / bandCount.toFloat()) * 4f
             val db = 20f * log10(peak + 1e-6f) + tiltDb
-            target[band] = ((db + 66f) / 56f).coerceIn(0f, 1f)
+            bandDb[band] = db
+            if (db > loudestDb) loudestDb = db
+        }
+        // 自动增益：以当前帧最强频段为参考，向下保留 36dB 动态范围；静音时门限压到 0。
+        val referenceDb = loudestDb.coerceIn(MIN_REFERENCE_DB, MAX_REFERENCE_DB)
+        for (band in 0 until bandCount) {
+            target[band] = ((bandDb[band] - (referenceDb - DYNAMIC_RANGE_DB)) / DYNAMIC_RANGE_DB)
+                .coerceIn(0f, 1f)
         }
         for (band in 0 until bandCount) {
             val previous = smoothed[band]
             val next = target[band]
             smoothed[band] = when {
-                next > previous -> previous + (next - previous) * 0.65f
-                else -> max(next, previous * 0.84f)
+                next > previous -> previous + (next - previous) * 0.55f
+                else -> max(next, previous * 0.80f)
             }
         }
         return smoothed.copyOf()
@@ -118,5 +127,11 @@ internal class SpectrumAnalyzer(
             remaining = remaining shr 1
         }
         return result
+    }
+
+    private companion object {
+        const val DYNAMIC_RANGE_DB = 36f
+        const val MIN_REFERENCE_DB = -42f
+        const val MAX_REFERENCE_DB = -12f
     }
 }

@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.fnmusic.tv.core.data.local.AppDatabase
 import com.fnmusic.tv.core.data.local.LocalStore
 import com.fnmusic.tv.core.model.PlayerStyle
+import com.fnmusic.tv.core.model.preferences.AudioSpectrumBarWidth
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumColorMode
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumStyle
 import com.fnmusic.tv.core.model.preferences.CacheBudget
@@ -212,5 +213,19 @@ class AppPreferencesTest {
         context.getSharedPreferences("app_preferences", Context.MODE_PRIVATE)
             .edit().putString("audio_spectrum_color_mode", "Removed").commit()
         assertEquals(AudioSpectrumColorMode.Dynamic, AppPreferences(context, localStore).state.value.spectrumColorMode)
+    }
+
+    @Test fun `spectrum bar width persists and falls back for unknown values`() {
+        val preferences = AppPreferences(context, localStore)
+        assertEquals(AudioSpectrumBarWidth.Medium, preferences.state.value.spectrumBarWidth)
+
+        preferences.setSpectrumBarWidth(AudioSpectrumBarWidth.Thin)
+        assertEquals(AudioSpectrumBarWidth.Thin, AppPreferences(context, localStore).state.value.spectrumBarWidth)
+        preferences.setSpectrumBarWidth(AudioSpectrumBarWidth.Thick)
+        assertEquals(AudioSpectrumBarWidth.Thick, AppPreferences(context, localStore).state.value.spectrumBarWidth)
+
+        context.getSharedPreferences("app_preferences", Context.MODE_PRIVATE)
+            .edit().putString("audio_spectrum_bar_width", "Removed").commit()
+        assertEquals(AudioSpectrumBarWidth.Medium, AppPreferences(context, localStore).state.value.spectrumBarWidth)
     }
 }

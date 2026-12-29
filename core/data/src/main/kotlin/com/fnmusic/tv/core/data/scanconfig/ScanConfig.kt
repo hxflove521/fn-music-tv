@@ -1,6 +1,7 @@
 package com.fnmusic.tv.core.data.scanconfig
 
 import com.fnmusic.tv.core.model.PlayerStyle
+import com.fnmusic.tv.core.model.preferences.AudioSpectrumBarWidth
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumColorMode
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumStyle
 import com.fnmusic.tv.core.model.preferences.SPECTRUM_OPACITY_DEFAULT
@@ -30,6 +31,7 @@ data class ScanConfigState(
     val spectrumStyle: AudioSpectrumStyle = AudioSpectrumStyle.Bars,
     val spectrumColorMode: AudioSpectrumColorMode = AudioSpectrumColorMode.Dynamic,
     val spectrumOpacity: Int = SPECTRUM_OPACITY_DEFAULT,
+    val spectrumBarWidth: AudioSpectrumBarWidth = AudioSpectrumBarWidth.Medium,
 )
 
 /**
@@ -47,6 +49,7 @@ data class ScanConfigUpdate(
     val spectrumStyle: AudioSpectrumStyle? = null,
     val spectrumColorMode: AudioSpectrumColorMode? = null,
     val spectrumOpacity: Int? = null,
+    val spectrumBarWidth: AudioSpectrumBarWidth? = null,
     val clearCustomFont: Boolean = false,
     val homeEntries: List<HomeEntry>? = null,
     val homeSections: List<HomeSection>? = null,

@@ -74,7 +74,9 @@ internal val SCAN_CONFIG_PAGE_HTML: String = """
     <input id="spectrumOpacity" type="range" min="20" max="100" step="20" value="80">
     <span id="opacityValue">80%</span>
     </div>
-    <p class="hint">频谱固定在播放页底部，随音乐实时变化；选「关闭」即可隐藏。</p>
+    <p class="label">频谱柱粗细</p>
+    <div class="seg" id="spectrumBarWidths"></div>
+    <p class="hint">频谱固定在播放页底部，随音乐实时变化；动态彩色按频段与能量显示，选「关闭」即可隐藏。</p>
     </div>
 
     <div class="group">
@@ -153,6 +155,7 @@ internal val SCAN_CONFIG_PAGE_HTML: String = """
       var STYLES = [["Cover", "CD 转盘"], ["Poster", "大海报"], ["Lyrics", "全屏歌词"]];
       var SPECTRA = [["Off", "关闭"], ["Bars", "律动柱"], ["Mirror", "镜像柱"], ["Wave", "流动波"], ["Radial", "环形光环"]];
       var SPECTRUM_COLORS = [["Theme", "主题色"], ["Dynamic", "动态彩色"]];
+      var SPECTRUM_BAR_WIDTHS = [["Thin", "细"], ["Medium", "标准"], ["Thick", "粗"]];
       var SIZES = [["Small", "小"], ["Medium", "标准"], ["Large", "大"], ["ExtraLarge", "特大"]];
       var FAMILIES = [["System", "系统默认"], ["Sans", "思源黑体"], ["Serif", "思源宋体"], ["Custom", "自定义"]];
       var POLICIES = [["CoverFirst", "封面优先"], ["AlwaysBackground", "强制背景"], ["Random", "随机"]];
@@ -284,6 +287,7 @@ internal val SCAN_CONFIG_PAGE_HTML: String = """
         renderSegment("styles", STYLES, state.playerStyle, function (value) { pick({ playerStyle: value }); });
         renderSegment("spectra", SPECTRA, state.spectrumStyle, function (value) { pick({ spectrumStyle: value }); });
         renderSegment("spectrumColors", SPECTRUM_COLORS, state.spectrumColorMode, function (value) { pick({ spectrumColorMode: value }); });
+        renderSegment("spectrumBarWidths", SPECTRUM_BAR_WIDTHS, state.spectrumBarWidth || "Medium", function (value) { pick({ spectrumBarWidth: value }); });
         renderSegment("sizes", SIZES, state.lyricsFontSize, function (value) { pick({ lyricsFontSize: value }); });
         renderSegment("families", FAMILIES, state.lyricsFontFamily, function (value) { pick({ lyricsFontFamily: value }); });
         renderSegment("policies", POLICIES, state.backgroundPolicy, function (value) { pick({ backgroundPolicy: value }); });

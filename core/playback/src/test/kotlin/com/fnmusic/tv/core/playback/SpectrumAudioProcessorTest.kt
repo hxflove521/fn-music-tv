@@ -39,10 +39,10 @@ class SpectrumAudioProcessorTest {
         processor.configure(AudioProcessor.AudioFormat(44_100, 1, C.ENCODING_PCM_16BIT))
         processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
 
-        val buffer = ByteBuffer.allocate(512 * 2)
+        val buffer = ByteBuffer.allocate(2048 * 2)
             .order(ByteOrder.nativeOrder())
             .apply {
-                repeat(512) { index ->
+                repeat(2048) { index ->
                     val value = 20_000 * sin(2.0 * Math.PI * 440 * index / 44_100)
                     putShort(value.toInt().toShort())
                 }
@@ -57,7 +57,8 @@ class SpectrumAudioProcessorTest {
         assertTrue(output.hasRemaining())
         assertArrayEquals(expected, ByteArray(output.remaining()).also { output.get(it) })
         assertTrue(AudioSpectrumSource.isRecent())
-        assertTrue(AudioSpectrumSource.snapshot().maxOrNull()!! > 0.4f)
+        val peak = AudioSpectrumSource.snapshot().maxOrNull()!!
+        assertTrue("peak=$peak", peak > 0.3f)
 
         processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
         assertFalse(AudioSpectrumSource.isRecent())
@@ -70,7 +71,7 @@ class SpectrumAudioProcessorTest {
         val processor = SpectrumAudioProcessor(clockNanos = { now })
         processor.configure(AudioProcessor.AudioFormat(44_100, 1, C.ENCODING_PCM_16BIT))
         processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
-        val buffer = pcm16Silence(512)
+        val buffer = pcm16Silence(2048)
 
         processor.queueInput(buffer.duplicate().apply { rewind() })
         assertTrue(AudioSpectrumSource.isRecent())

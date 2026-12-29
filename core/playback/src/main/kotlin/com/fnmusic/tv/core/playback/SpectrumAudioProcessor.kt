@@ -15,8 +15,10 @@ internal class SpectrumAudioProcessor(
     private val analyzer: SpectrumAnalyzer = SpectrumAnalyzer(),
     private val clockNanos: () -> Long = System::nanoTime,
 ) : BaseAudioProcessor() {
-    private val window = FloatArray(WINDOW_SIZE)
-    private var windowPosition = 0
+    private val ring = FloatArray(WINDOW_SIZE)
+    private val ordered = FloatArray(WINDOW_SIZE)
+    private var writePosition = 0
+    private var filled = 0
     private var lastPublishNanos = 0L
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat =
@@ -47,13 +49,17 @@ internal class SpectrumAudioProcessor(
                     else -> source.float
                 }
             }
-            window[windowPosition++] = mono / channels
-            if (windowPosition == window.size) {
-                windowPosition = 0
+            ring[writePosition] = mono / channels
+            writePosition = (writePosition + 1) % WINDOW_SIZE
+            if (filled < WINDOW_SIZE) filled++
+            if (filled == WINDOW_SIZE) {
                 val now = clockNanos()
                 if (now - lastPublishNanos >= PUBLISH_INTERVAL_NANOS) {
                     lastPublishNanos = now
-                    AudioSpectrumSource.publish(analyzer.analyze(window, format.sampleRate))
+                    for (index in 0 until WINDOW_SIZE) {
+                        ordered[index] = ring[(writePosition + index) % WINDOW_SIZE]
+                    }
+                    AudioSpectrumSource.publish(analyzer.analyze(ordered, format.sampleRate))
                 }
             }
         }
@@ -73,14 +79,17 @@ internal class SpectrumAudioProcessor(
     override fun onReset() = clearWindow()
 
     private fun clearWindow() {
-        windowPosition = 0
-        window.fill(0f)
+        writePosition = 0
+        filled = 0
+        lastPublishNanos = 0L
+        ring.fill(0f)
+        ordered.fill(0f)
         analyzer.reset()
         AudioSpectrumSource.clear()
     }
 
     private companion object {
-        const val WINDOW_SIZE = 512
+        const val WINDOW_SIZE = 2048
         const val PUBLISH_INTERVAL_NANOS = 28_000_000L
     }
 }

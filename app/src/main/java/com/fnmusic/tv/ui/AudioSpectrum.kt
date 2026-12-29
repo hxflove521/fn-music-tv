@@ -21,15 +21,17 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
+import com.fnmusic.tv.core.model.preferences.AudioSpectrumBarWidth
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumColorMode
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumStyle
 import com.fnmusic.tv.core.playback.AudioSpectrumSource
 import kotlinx.coroutines.delay
 import kotlin.math.cos
-import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 
 internal val spectrumOpacityChoices = listOf(20, 40, 60, 80, 100)
+internal val spectrumBarWidthChoices = AudioSpectrumBarWidth.entries
 
 internal fun spectrumStyleLabel(style: AudioSpectrumStyle): String = when (style) {
     AudioSpectrumStyle.Off -> "关闭"
@@ -47,14 +49,18 @@ internal fun spectrumColorModeLabel(mode: AudioSpectrumColorMode): String = when
     AudioSpectrumColorMode.Dynamic -> "动态彩色"
 }
 
+internal fun spectrumBarWidthLabel(width: AudioSpectrumBarWidth): String = when (width) {
+    AudioSpectrumBarWidth.Thin -> "细"
+    AudioSpectrumBarWidth.Medium -> "标准"
+    AudioSpectrumBarWidth.Thick -> "粗"
+}
+
 private data class SpectrumFrame(
     val levels: FloatArray = FloatArray(AudioSpectrumSource.BAND_COUNT),
-    val phase: Float = 0f,
 )
 
 private class SpectrumPainting(
     private val levels: FloatArray,
-    private val phase: Float,
     private val accent: Color,
     private val alpha: Float,
     private val dynamic: Boolean,
@@ -68,15 +74,17 @@ private class SpectrumPainting(
     fun colorAt(index: Int, count: Int, valueShift: Float = 0f, extraAlpha: Float = 1f): Color {
         val fraction = (index.toFloat() / count.coerceAtLeast(1)).coerceIn(0f, 1f)
         return if (dynamic) {
-            val hue = (fraction * 300f + phase * 46f) % 360f
+            // 色相沿频段从冷到暖（蓝→青→绿→黄→红），能量只调饱和度与明度，避免整屏乱闪。
+            val energy = level(index.coerceIn(0, bandCount - 1))
+            val hue = (215f - fraction * 215f + 360f) % 360f
             Color.hsv(
                 hue = hue,
-                saturation = 0.84f,
-                value = (0.96f + valueShift).coerceIn(0.2f, 1f),
+                saturation = (0.62f + energy * 0.26f).coerceIn(0f, 1f),
+                value = (0.72f + energy * 0.28f + valueShift).coerceIn(0.2f, 1f),
                 alpha = alpha * extraAlpha,
             )
         } else {
-            lerp(accent, FnColors.Coral, fraction).copy(alpha = alpha * extraAlpha)
+            lerp(accent, FnColors.Coral, fraction * 0.45f).copy(alpha = alpha * extraAlpha)
         }
     }
 
@@ -86,7 +94,7 @@ private class SpectrumPainting(
 
 /**
  * 从播放音频管线读取实时频段能量并绘制。纯装饰组件，不参与焦点导航。
- * [dynamicColor] 为 true 时色相随频段与时间流动；[opacity] 为百分比（20-100）。
+ * [dynamicColor] 为 true 时按频段与能量显示彩色；[opacity] 为百分比（20-100）。
  */
 @Composable
 internal fun AudioSpectrumVisualizer(
@@ -94,6 +102,7 @@ internal fun AudioSpectrumVisualizer(
     accent: Color,
     colorMode: AudioSpectrumColorMode,
     opacity: Int,
+    barWidth: AudioSpectrumBarWidth,
     playing: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -102,47 +111,44 @@ internal fun AudioSpectrumVisualizer(
     LaunchedEffect(playing) {
         while (true) {
             val source = AudioSpectrumSource.snapshot()
-            val alive = playing && AudioSpectrumSource.isRecent()
-            val next = frame.levels.copyOf()
-            for (index in next.indices) {
-                val target = if (alive) source[index] else 0f
-                next[index] = if (target > next[index]) {
-                    next[index] + (target - next[index]) * 0.65f
-                } else {
-                    max(target, next[index] * 0.82f)
-                }
-            }
-            frame = SpectrumFrame(next, frame.phase + 0.033f)
+            frame = SpectrumFrame(if (playing && AudioSpectrumSource.isRecent()) source else FloatArray(source.size))
             delay(33)
         }
     }
     val painting = SpectrumPainting(
         levels = frame.levels,
-        phase = frame.phase,
         accent = accent,
         alpha = (opacity / 100f).coerceIn(0.2f, 1f),
         dynamic = colorMode == AudioSpectrumColorMode.Dynamic,
     )
+    val widthDp = barWidth.widthDp
     Box(modifier) {
         Canvas(Modifier.fillMaxSize()) {
             when (style) {
                 AudioSpectrumStyle.Off -> Unit
-                AudioSpectrumStyle.Bars -> drawBars(painting)
-                AudioSpectrumStyle.Mirror -> drawMirrorBars(painting)
-                AudioSpectrumStyle.Wave -> drawWave(painting)
-                AudioSpectrumStyle.Radial -> drawRadial(painting)
+                AudioSpectrumStyle.Bars -> drawBars(painting, widthDp)
+                AudioSpectrumStyle.Mirror -> drawMirrorBars(painting, widthDp)
+                AudioSpectrumStyle.Wave -> drawWave(painting, widthDp)
+                AudioSpectrumStyle.Radial -> drawRadial(painting, widthDp)
             }
         }
     }
 }
 
-private fun DrawScope.drawBars(painting: SpectrumPainting) {
-    val count = painting.bandCount
+private fun DrawScope.barMetrics(count: Int, widthDp: Int): Pair<Float, Float> {
+    val slot = size.width / count
     val gap = 3.dp.toPx()
-    val barWidth = ((size.width - gap * (count - 1)) / count).coerceAtLeast(1f)
+    val width = minOf(widthDp.dp.toPx(), slot - gap).coerceAtLeast(1f)
+    return slot to width
+}
+
+private fun DrawScope.drawBars(painting: SpectrumPainting, widthDp: Int) {
+    val count = painting.bandCount
+    val (slot, barWidth) = barMetrics(count, widthDp)
     for (index in 0 until count) {
         val height = (painting.level(index) * size.height).coerceAtLeast(2.dp.toPx())
         val top = size.height - height
+        val left = index * slot + (slot - barWidth) / 2f
         val brush = Brush.verticalGradient(
             colors = listOf(
                 painting.colorAt(index, count, valueShift = -0.25f),
@@ -153,20 +159,20 @@ private fun DrawScope.drawBars(painting: SpectrumPainting) {
         )
         drawRoundRect(
             brush = brush,
-            topLeft = Offset(index * (barWidth + gap), top),
+            topLeft = Offset(left, top),
             size = Size(barWidth, height),
             cornerRadius = CornerRadius(barWidth / 2f),
         )
     }
 }
 
-private fun DrawScope.drawMirrorBars(painting: SpectrumPainting) {
+private fun DrawScope.drawMirrorBars(painting: SpectrumPainting, widthDp: Int) {
     val count = painting.bandCount
-    val gap = 3.dp.toPx()
-    val barWidth = ((size.width - gap * (count - 1)) / count).coerceAtLeast(1f)
+    val (slot, barWidth) = barMetrics(count, widthDp)
     val halfHeight = size.height / 2f
     for (index in 0 until count) {
         val height = (painting.level(index) * halfHeight * 0.94f).coerceAtLeast(2.dp.toPx())
+        val left = index * slot + (slot - barWidth) / 2f
         val brush = Brush.verticalGradient(
             colors = listOf(
                 painting.colorAt(index, count, valueShift = -0.2f),
@@ -178,7 +184,7 @@ private fun DrawScope.drawMirrorBars(painting: SpectrumPainting) {
         )
         drawRoundRect(
             brush = brush,
-            topLeft = Offset(index * (barWidth + gap), halfHeight - height),
+            topLeft = Offset(left, halfHeight - height),
             size = Size(barWidth, height * 2f),
             cornerRadius = CornerRadius(barWidth / 2f),
         )
@@ -191,7 +197,7 @@ private fun DrawScope.drawMirrorBars(painting: SpectrumPainting) {
     )
 }
 
-private fun DrawScope.drawWave(painting: SpectrumPainting) {
+private fun DrawScope.drawWave(painting: SpectrumPainting, widthDp: Int) {
     val count = painting.bandCount
     val centerY = size.height / 2f
     val stepX = size.width / (count - 1)
@@ -224,7 +230,10 @@ private fun DrawScope.drawWave(painting: SpectrumPainting) {
     drawPath(
         path = outline,
         brush = Brush.horizontalGradient(painting.horizontalRainbow()),
-        style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round),
+        style = Stroke(
+            width = (widthDp * 0.25f).dp.toPx().coerceIn(1.dp.toPx(), 4.dp.toPx()),
+            cap = StrokeCap.Round,
+        ),
     )
     drawLine(
         color = Color.White.copy(alpha = 0.13f * painting.baseAlpha),
@@ -237,7 +246,7 @@ private fun DrawScope.drawWave(painting: SpectrumPainting) {
 private fun DrawScope.amplitude(level: Float, centerY: Float): Float =
     (level * centerY * 0.92f).coerceAtLeast(1.5.dp.toPx())
 
-private fun DrawScope.drawRadial(painting: SpectrumPainting) {
+private fun DrawScope.drawRadial(painting: SpectrumPainting, widthDp: Int) {
     val center = Offset(size.width / 2f, size.height / 2f)
     val radius = minOf(size.width, size.height) * 0.27f
     val maxLength = minOf(size.width, size.height) * 0.21f
@@ -260,6 +269,7 @@ private fun DrawScope.drawRadial(painting: SpectrumPainting) {
             radius = radius + maxLength,
         )
     }
+    val strokeWidth = (widthDp * 0.45f).dp.toPx().coerceIn(1.5.dp.toPx(), 6.dp.toPx())
     for (index in 0 until count) {
         val angle = -Math.PI / 2 + index * (Math.PI * 2 / count)
         val cos = cos(angle).toFloat()
@@ -269,7 +279,7 @@ private fun DrawScope.drawRadial(painting: SpectrumPainting) {
             brush = brush,
             start = Offset(center.x + cos * radius, center.y + sin * radius),
             end = Offset(center.x + cos * (radius + length), center.y + sin * (radius + length)),
-            strokeWidth = 2.5.dp.toPx(),
+            strokeWidth = strokeWidth,
             cap = StrokeCap.Round,
         )
     }

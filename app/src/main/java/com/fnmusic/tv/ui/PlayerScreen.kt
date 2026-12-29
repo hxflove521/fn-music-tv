@@ -111,6 +111,7 @@ import com.fnmusic.tv.core.model.playback.QueueKind
 import com.fnmusic.tv.core.model.playback.PlayMode
 import com.fnmusic.tv.core.model.playback.PlaybackQueueItem
 import com.fnmusic.tv.core.model.playback.NowPlayingIdentity
+import com.fnmusic.tv.core.model.preferences.AudioSpectrumBarWidth
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumStyle
 import com.fnmusic.tv.core.model.preferences.LyricsBackgroundKind
 import com.fnmusic.tv.core.model.preferences.LyricsBackgroundPolicy
@@ -416,6 +417,7 @@ internal fun ImmersivePlayer(
                 accent = spectrumAccent,
                 colorMode = preferences.spectrumColorMode,
                 opacity = preferences.spectrumOpacity,
+                barWidth = preferences.spectrumBarWidth,
                 playing = playback.isPlaying,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -506,6 +508,7 @@ internal fun ImmersivePlayer(
             PlayerStylePicker(
                 current = preferences.playerStyle,
                 spectrumStyle = preferences.spectrumStyle,
+                spectrumBarWidth = preferences.spectrumBarWidth,
                 focusRequesters = stylePickerFocuses,
                 onSelect = { selected ->
                     container.appPreferences.setPlayerStyle(selected)
@@ -517,6 +520,7 @@ internal fun ImmersivePlayer(
                     }
                 },
                 onSelectSpectrum = container.appPreferences::setSpectrumStyle,
+                onSelectSpectrumBarWidth = container.appPreferences::setSpectrumBarWidth,
                 onInteraction = ::revealControls,
             )
         }
@@ -2217,14 +2221,18 @@ private fun PlayerSideActionIcon(glyph: PlayerSideActionGlyph) {
 private fun PlayerStylePicker(
     current: PlayerStyle,
     spectrumStyle: AudioSpectrumStyle,
+    spectrumBarWidth: AudioSpectrumBarWidth,
     focusRequesters: List<FocusRequester>,
     onSelect: (PlayerStyle) -> Unit,
     onSelectSpectrum: (AudioSpectrumStyle) -> Unit,
+    onSelectSpectrumBarWidth: (AudioSpectrumBarWidth) -> Unit,
     onInteraction: () -> Unit,
 ) {
     val styles = PlayerStyle.entries
     val spectra = AudioSpectrumStyle.entries
+    val barWidths = spectrumBarWidthChoices
     val spectrumFocuses = remember { List(spectra.size) { FocusRequester() } }
+    val barWidthFocuses = remember { List(barWidths.size) { FocusRequester() } }
     LaunchedEffect(current) {
         yield()
         val index = styles.indexOf(current).coerceAtLeast(0)
@@ -2312,7 +2320,7 @@ private fun PlayerStylePicker(
                         modifier = Modifier.width(76.dp).height(34.dp)
                             .focusProperties {
                                 up = focusRequesters.first()
-                                down = FocusRequester.Cancel
+                                down = barWidthFocuses.first()
                                 left = spectrumFocuses.getOrNull(index - 1) ?: FocusRequester.Cancel
                                 right = spectrumFocuses.getOrNull(index + 1) ?: FocusRequester.Cancel
                             }
@@ -2348,6 +2356,66 @@ private fun PlayerStylePicker(
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text(
                                 spectrumStyleLabel(style),
+                                fontSize = 11.sp,
+                                lineHeight = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(11.dp))
+            Text("柱粗细", color = FnColors.Muted, fontSize = 11.sp, lineHeight = 13.sp)
+            Spacer(Modifier.height(9.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                barWidths.forEachIndexed { index, width ->
+                    val selected = width == spectrumBarWidth
+                    val shape = RoundedCornerShape(17.dp)
+                    Button(
+                        onClick = {
+                            onInteraction()
+                            onSelectSpectrumBarWidth(width)
+                        },
+                        modifier = Modifier.width(76.dp).height(34.dp)
+                            .focusProperties {
+                                up = spectrumFocuses.first()
+                                down = FocusRequester.Cancel
+                                left = barWidthFocuses.getOrNull(index - 1) ?: FocusRequester.Cancel
+                                right = barWidthFocuses.getOrNull(index + 1) ?: FocusRequester.Cancel
+                            }
+                            .focusRequester(barWidthFocuses[index])
+                            .onFocusChanged { if (it.isFocused) onInteraction() }
+                            .semantics {
+                                contentDescription = "频谱柱粗细：${spectrumBarWidthLabel(width)}"
+                                this.selected = selected
+                            },
+                        shape = ButtonDefaults.shape(shape, shape, shape, shape, shape),
+                        scale = ButtonDefaults.scale(focusedScale = 1.05f),
+                        colors = ButtonDefaults.colors(
+                            containerColor = if (selected) Color(0xFF4B3936) else Color(0xFF292D31),
+                            contentColor = FnColors.Text,
+                            focusedContainerColor = FnColors.Coral,
+                            focusedContentColor = FnColors.Background,
+                            pressedContainerColor = FnColors.Coral,
+                            pressedContentColor = FnColors.Background,
+                        ),
+                        border = ButtonDefaults.border(
+                            border = Border(
+                                BorderStroke(
+                                    if (selected) 1.5.dp else 0.5.dp,
+                                    if (selected) FnColors.Coral else Color(0xFF454B4D),
+                                ),
+                                shape = shape,
+                            ),
+                            focusedBorder = Border(BorderStroke(1.5.dp, FnColors.Coral), shape = shape),
+                            pressedBorder = Border(BorderStroke(1.5.dp, FnColors.Coral), shape = shape),
+                        ),
+                        contentPadding = PaddingValues(0.dp),
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(
+                                spectrumBarWidthLabel(width),
                                 fontSize = 11.sp,
                                 lineHeight = 13.sp,
                                 fontWeight = FontWeight.SemiBold,

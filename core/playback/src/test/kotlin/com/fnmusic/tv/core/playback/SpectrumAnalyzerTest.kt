@@ -46,7 +46,7 @@ class SpectrumAnalyzerTest {
         SpectrumAnalyzer(fftSize = 500)
     }
 
-    private fun sineWave(frequencyHz: Float, sampleRateHz: Int, size: Int = 512): FloatArray =
+    private fun sineWave(frequencyHz: Float, sampleRateHz: Int, size: Int = 2048): FloatArray =
         FloatArray(size) { index ->
             0.6f * sin(2.0 * Math.PI * frequencyHz * index / sampleRateHz).toFloat()
         }

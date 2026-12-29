@@ -20,8 +20,15 @@ enum class LyricsFontFamily { System, Sans, Serif, Custom }
 /** 播放器音频频谱样式；[Off] 表示关闭频谱显示。 */
 enum class AudioSpectrumStyle { Off, Bars, Mirror, Wave, Radial }
 
-/** 频谱配色；[Theme] 跟随封面主题色，[Dynamic] 随频段与时间流动显示彩色。 */
+/** 频谱配色；[Theme] 跟随封面主题色，[Dynamic] 按频段与能量显示彩色。 */
 enum class AudioSpectrumColorMode { Theme, Dynamic }
+
+/** 频谱柱宽度档位，单位为 dp。 */
+enum class AudioSpectrumBarWidth(val widthDp: Int) {
+    Thin(3),
+    Medium(6),
+    Thick(12),
+}
 
 const val SPECTRUM_OPACITY_MIN = 20
 const val SPECTRUM_OPACITY_MAX = 100
@@ -65,6 +72,7 @@ data class AppPreferencesState(
     val spectrumStyle: AudioSpectrumStyle = AudioSpectrumStyle.Bars,
     val spectrumColorMode: AudioSpectrumColorMode = AudioSpectrumColorMode.Dynamic,
     val spectrumOpacity: Int = SPECTRUM_OPACITY_DEFAULT,
+    val spectrumBarWidth: AudioSpectrumBarWidth = AudioSpectrumBarWidth.Medium,
     val homeVisibility: HomeVisibility = HomeVisibility(),
 )
 
@@ -104,6 +112,10 @@ fun audioSpectrumColorModeFromStored(raw: String?): AudioSpectrumColorMode =
 
 fun spectrumOpacityFromStored(raw: Int?): Int =
     (raw ?: SPECTRUM_OPACITY_DEFAULT).coerceIn(SPECTRUM_OPACITY_MIN, SPECTRUM_OPACITY_MAX)
+
+fun audioSpectrumBarWidthFromStored(raw: String?): AudioSpectrumBarWidth =
+    raw?.let { stored -> AudioSpectrumBarWidth.entries.firstOrNull { it.name == stored } }
+        ?: AudioSpectrumBarWidth.Medium
 
 fun homeVisibilityFromStored(entriesRaw: String?, sectionsRaw: String?): HomeVisibility = HomeVisibility(
     entries = homeEntriesFromStored(entriesRaw),

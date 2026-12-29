@@ -4,6 +4,7 @@ import android.content.Context
 import com.fnmusic.tv.core.data.local.LocalStore
 import com.fnmusic.tv.core.model.PlayerStyle
 import com.fnmusic.tv.core.model.preferences.AppPreferencesState
+import com.fnmusic.tv.core.model.preferences.AudioSpectrumBarWidth
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumColorMode
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumStyle
 import com.fnmusic.tv.core.model.preferences.CacheBudget
@@ -14,6 +15,7 @@ import com.fnmusic.tv.core.model.preferences.LyricsBackgroundKind
 import com.fnmusic.tv.core.model.preferences.LyricsBackgroundPolicy
 import com.fnmusic.tv.core.model.preferences.LyricsFontFamily
 import com.fnmusic.tv.core.model.preferences.LyricsFontSize
+import com.fnmusic.tv.core.model.preferences.audioSpectrumBarWidthFromStored
 import com.fnmusic.tv.core.model.preferences.audioSpectrumColorModeFromStored
 import com.fnmusic.tv.core.model.preferences.audioSpectrumStyleFromStored
 import com.fnmusic.tv.core.model.preferences.spectrumOpacityFromStored
@@ -119,6 +121,11 @@ class AppPreferences(context: Context, private val localStore: LocalStore) {
         val clamped = spectrumOpacityFromStored(percent)
         store.edit().putInt(AUDIO_SPECTRUM_OPACITY, clamped).apply()
         _state.value = _state.value.copy(spectrumOpacity = clamped)
+    }
+
+    fun setSpectrumBarWidth(width: AudioSpectrumBarWidth) {
+        store.edit().putString(AUDIO_SPECTRUM_BAR_WIDTH, width.name).apply()
+        _state.value = _state.value.copy(spectrumBarWidth = width)
     }
 
     /**
@@ -259,6 +266,9 @@ class AppPreferences(context: Context, private val localStore: LocalStore) {
             spectrumOpacity = spectrumOpacityFromStored(
                 store.getInt(AUDIO_SPECTRUM_OPACITY, SPECTRUM_OPACITY_DEFAULT),
             ),
+            spectrumBarWidth = audioSpectrumBarWidthFromStored(
+                store.getString(AUDIO_SPECTRUM_BAR_WIDTH, null),
+            ),
             homeVisibility = homeVisibility,
         )
     }
@@ -283,6 +293,7 @@ class AppPreferences(context: Context, private val localStore: LocalStore) {
         private const val AUDIO_SPECTRUM_STYLE = "audio_spectrum_style"
         private const val AUDIO_SPECTRUM_COLOR_MODE = "audio_spectrum_color_mode"
         private const val AUDIO_SPECTRUM_OPACITY = "audio_spectrum_opacity"
+        private const val AUDIO_SPECTRUM_BAR_WIDTH = "audio_spectrum_bar_width"
         private const val LEGACY_LYRICS_VIDEO_URI = "lyrics_video_uri"
         private const val LEGACY_LYRICS_VIDEO_URL = "lyrics_video_url"
         private const val HOME_ENTRIES = "home_visible_entries"
