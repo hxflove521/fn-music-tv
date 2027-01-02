@@ -7,6 +7,8 @@ import com.fnmusic.tv.core.data.repository.MusicRepository
 import com.fnmusic.tv.core.data.repository.SessionRepository
 import com.fnmusic.tv.core.data.repository.SessionState
 import com.fnmusic.tv.core.model.AppError
+import com.fnmusic.tv.core.model.preferences.equalizerGains
+import com.fnmusic.tv.core.playback.EqualizerState
 import com.fnmusic.tv.core.playback.PlaybackController
 import com.fnmusic.tv.core.playback.PlaybackService
 import java.util.concurrent.atomic.AtomicBoolean
@@ -15,6 +17,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -44,6 +48,12 @@ internal class AuthenticatedAppCoordinator(
         if (!started.compareAndSet(false, true)) return
         playbackController.connect()
         nowPlayingPresenter.start()
+        applicationScope.launch {
+            appPreferences.state
+                .map { it.equalizerGains() }
+                .distinctUntilChanged { previous, current -> previous.contentEquals(current) }
+                .collect { gains -> EqualizerState.setGains(gains) }
+        }
         applicationScope.launch {
             var boundNamespace: String? = null
             sessionRepository.state.collectLatest { state ->

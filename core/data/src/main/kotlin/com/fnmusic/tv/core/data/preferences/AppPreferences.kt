@@ -9,6 +9,13 @@ import com.fnmusic.tv.core.model.preferences.AudioSpectrumBarWidth
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumColorMode
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumStyle
 import com.fnmusic.tv.core.model.preferences.CacheBudget
+import com.fnmusic.tv.core.model.preferences.EQUALIZER_BAND_COUNT
+import com.fnmusic.tv.core.model.preferences.EQUALIZER_GAIN_MAX
+import com.fnmusic.tv.core.model.preferences.EQUALIZER_GAIN_MIN
+import com.fnmusic.tv.core.model.preferences.EqualizerPreset
+import com.fnmusic.tv.core.model.preferences.equalizerGains
+import com.fnmusic.tv.core.model.preferences.equalizerGainsFromStored
+import com.fnmusic.tv.core.model.preferences.equalizerPresetFromStored
 import com.fnmusic.tv.core.model.preferences.FontScope
 import com.fnmusic.tv.core.model.preferences.HomeEntry
 import com.fnmusic.tv.core.model.preferences.HomeSection
@@ -140,6 +147,25 @@ class AppPreferences(context: Context, private val localStore: LocalStore) {
     fun setAppThemeMode(mode: AppThemeMode) {
         store.edit().putString(APP_THEME_MODE, mode.name).apply()
         _state.value = _state.value.copy(appThemeMode = mode)
+    }
+
+    fun setEqualizerPreset(preset: EqualizerPreset) {
+        store.edit().putString(EQUALIZER_PRESET, preset.name).apply()
+        _state.value = _state.value.copy(equalizerPreset = preset)
+    }
+
+    fun setEqualizerBandGain(index: Int, gainDb: Float) {
+        if (index !in 0 until EQUALIZER_BAND_COUNT) return
+        val clamped = gainDb.coerceIn(EQUALIZER_GAIN_MIN, EQUALIZER_GAIN_MAX)
+        val updated = _state.value.equalizerGains().also { it[index] = clamped }.toList()
+        store.edit()
+            .putString(EQUALIZER_CUSTOM_GAINS, updated.joinToString(","))
+            .putString(EQUALIZER_PRESET, EqualizerPreset.Custom.name)
+            .apply()
+        _state.value = _state.value.copy(
+            equalizerPreset = EqualizerPreset.Custom,
+            equalizerCustomGains = updated,
+        )
     }
 
     /**
@@ -286,6 +312,8 @@ class AppPreferences(context: Context, private val localStore: LocalStore) {
             ),
             appThemeMode = appThemeModeFromStored(store.getString(APP_THEME_MODE, null)),
             homeVisibility = homeVisibility,
+            equalizerPreset = equalizerPresetFromStored(store.getString(EQUALIZER_PRESET, null)),
+            equalizerCustomGains = equalizerGainsFromStored(store.getString(EQUALIZER_CUSTOM_GAINS, null)),
         )
     }
 
@@ -312,6 +340,8 @@ class AppPreferences(context: Context, private val localStore: LocalStore) {
         private const val AUDIO_SPECTRUM_OPACITY = "audio_spectrum_opacity"
         private const val AUDIO_SPECTRUM_BAR_WIDTH = "audio_spectrum_bar_width"
         private const val APP_THEME_MODE = "app_theme_mode"
+        private const val EQUALIZER_PRESET = "equalizer_preset"
+        private const val EQUALIZER_CUSTOM_GAINS = "equalizer_custom_gains"
         private const val LEGACY_LYRICS_VIDEO_URI = "lyrics_video_uri"
         private const val LEGACY_LYRICS_VIDEO_URL = "lyrics_video_url"
         private const val HOME_ENTRIES = "home_visible_entries"

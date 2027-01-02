@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,6 +42,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -47,6 +51,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,7 +70,13 @@ import com.fnmusic.tv.core.model.preferences.AudioSpectrumColorMode
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumStyle
 import com.fnmusic.tv.core.model.preferences.CacheBudget
 import com.fnmusic.tv.core.model.preferences.CacheUsage
+import com.fnmusic.tv.core.model.preferences.EQUALIZER_BAND_COUNT
+import com.fnmusic.tv.core.model.preferences.EQUALIZER_BAND_FREQUENCIES_HZ
+import com.fnmusic.tv.core.model.preferences.EQUALIZER_GAIN_MAX
+import com.fnmusic.tv.core.model.preferences.EQUALIZER_GAIN_MIN
+import com.fnmusic.tv.core.model.preferences.EqualizerPreset
 import com.fnmusic.tv.core.model.preferences.FontScope
+import com.fnmusic.tv.core.model.preferences.equalizerGains
 import com.fnmusic.tv.core.model.preferences.LyricsBackgroundKind
 import com.fnmusic.tv.core.model.preferences.LyricsBackgroundPolicy
 import com.fnmusic.tv.core.model.preferences.LyricsFontFamily
@@ -133,6 +144,9 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
     val recentListeningClearFocus = remember { FocusRequester() }
     val pairingPortFocus = remember { FocusRequester() }
     val updateFocus = remember { FocusRequester() }
+    val equalizerPresetFocuses = remember { List(EqualizerPreset.entries.size) { FocusRequester() } }
+    val equalizerMinusFocuses = remember { List(EQUALIZER_BAND_COUNT) { FocusRequester() } }
+    val equalizerPlusFocuses = remember { List(EQUALIZER_BAND_COUNT) { FocusRequester() } }
     var usage by remember { mutableStateOf(CacheUsage(artworkBytes = 0, indexBytes = 0)) }
     var pairingPortInput by remember { mutableStateOf(pairingPort.toString()) }
 
@@ -250,7 +264,7 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                             .width(88.dp)
                             .focusProperties {
                                 up = styleFocuses.first()
-                                down = if (spectrumEnabled) spectrumStyleFocuses.first() else lyricsSizeFocuses.first()
+                                down = if (spectrumEnabled) spectrumStyleFocuses.first() else equalizerPresetFocuses.first()
                                 left = FocusRequester.Cancel
                                 right = if (spectrumEnabled) spectrumStyleFocuses.first() else FocusRequester.Cancel
                             }
@@ -364,7 +378,7 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                                 .width(96.dp)
                                 .focusProperties {
                                     up = spectrumOpacityFocuses.first()
-                                    down = lyricsSizeFocuses.first()
+                                    down = equalizerPresetFocuses.first()
                                     left = spectrumBarWidthFocuses.getOrNull(index - 1)
                                         ?: FocusRequester.Cancel
                                     right = spectrumBarWidthFocuses.getOrNull(index + 1)
@@ -375,6 +389,73 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                                     contentDescription = "频谱柱粗细：${spectrumBarWidthLabel(width)}"
                                 },
                         )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+            SettingsSection("音效均衡", "预设音效与 5 段自定义均衡") {
+                SettingsRow(
+                    label = "均衡预设",
+                    hint = "原声、场景预设或自定义；切换后立即生效",
+                    height = 124.dp,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        EqualizerPreset.entries.chunked(6).forEachIndexed { rowIndex, rowPresets ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                rowPresets.forEach { preset ->
+                                    val index = EqualizerPreset.entries.indexOf(preset)
+                                    SettingsChoiceButton(
+                                        label = preset.label,
+                                        selected = preferences.equalizerPreset == preset,
+                                        onClick = { container.appPreferences.setEqualizerPreset(preset) },
+                                        modifier = Modifier
+                                            .width(96.dp)
+                                            .focusProperties {
+                                                up = if (rowIndex == 0) {
+                                                    if (preferences.spectrumStyle == AudioSpectrumStyle.Off) {
+                                                        spectrumToggleFocus
+                                                    } else {
+                                                        spectrumBarWidthFocuses.first()
+                                                    }
+                                                } else {
+                                                    equalizerPresetFocuses.first()
+                                                }
+                                                down = if (rowIndex == 0) {
+                                                    equalizerPresetFocuses.first()
+                                                } else {
+                                                    equalizerMinusFocuses.first()
+                                                }
+                                            }
+                                            .focusRequester(equalizerPresetFocuses[index])
+                                            .semantics { contentDescription = "均衡预设：${preset.label}" },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                SettingsDivider()
+                val gains = preferences.equalizerGains()
+                SettingsRow(
+                    label = "自定义均衡",
+                    hint = "5 段频率 ±12 dB；调节任一频段自动切到自定义",
+                    height = 306.dp,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (band in 0 until EQUALIZER_BAND_COUNT) {
+                            EqualizerBandRow(
+                                frequencyHz = EQUALIZER_BAND_FREQUENCIES_HZ[band],
+                                gainDb = gains[band],
+                                onGainChange = { container.appPreferences.setEqualizerBandGain(band, it) },
+                                minusFocus = equalizerMinusFocuses[band],
+                                plusFocus = equalizerPlusFocuses[band],
+                                minusUp = if (band == 0) equalizerPresetFocuses.first() else equalizerMinusFocuses[band - 1],
+                                minusDown = equalizerMinusFocuses.getOrNull(band + 1) ?: lyricsSizeFocuses.first(),
+                                plusUp = if (band == 0) equalizerPresetFocuses.first() else equalizerPlusFocuses[band - 1],
+                                plusDown = equalizerPlusFocuses.getOrNull(band + 1) ?: lyricsSizeFocuses.first(),
+                            )
+                        }
                     }
                 }
             }
@@ -394,11 +475,7 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                             modifier = Modifier
                                 .width(72.dp)
                                 .focusProperties {
-                                    up = if (preferences.spectrumStyle == AudioSpectrumStyle.Off) {
-                                        spectrumToggleFocus
-                                    } else {
-                                        spectrumBarWidthFocuses.first()
-                                    }
+                                    up = equalizerMinusFocuses.last()
                                     down = lyricsFamilyFocuses.first()
                                     left = lyricsSizeFocuses.getOrNull(index - 1) ?: FocusRequester.Cancel
                                     right = lyricsSizeFocuses.getOrNull(index + 1) ?: FocusRequester.Cancel
@@ -1231,4 +1308,142 @@ private fun normalizedImageUrl(raw: String): String? {
     val supported = trimmed.startsWith("http://", ignoreCase = true) ||
         trimmed.startsWith("https://", ignoreCase = true)
     return trimmed.takeIf { supported }
+}
+
+@Composable
+private fun EqualizerBandRow(
+    frequencyHz: Int,
+    gainDb: Float,
+    onGainChange: (Float) -> Unit,
+    minusFocus: FocusRequester,
+    plusFocus: FocusRequester,
+    minusUp: FocusRequester,
+    minusDown: FocusRequester,
+    plusUp: FocusRequester,
+    plusDown: FocusRequester,
+) {
+    Row(
+        Modifier.fillMaxWidth().height(44.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = if (frequencyHz >= 1000) "${frequencyHz / 1000} kHz" else "${frequencyHz} Hz",
+            color = FnColors.Muted,
+            fontSize = 12.sp,
+            maxLines = 1,
+            modifier = Modifier.width(64.dp),
+        )
+        Box(
+            Modifier
+                .weight(1f)
+                .height(8.dp)
+                .clip(CircleShape)
+                .background(FnColors.Control),
+        ) {
+            Row(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterEnd) {
+                    if (gainDb < 0f) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth((-gainDb / EQUALIZER_GAIN_MAX).coerceIn(0f, 1f))
+                                .fillMaxHeight()
+                                .clip(CircleShape)
+                                .background(FnColors.Teal),
+                        )
+                    }
+                }
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
+                    if (gainDb > 0f) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth((gainDb / EQUALIZER_GAIN_MAX).coerceIn(0f, 1f))
+                                .fillMaxHeight()
+                                .clip(CircleShape)
+                                .background(FnColors.Coral),
+                        )
+                    }
+                }
+            }
+            Box(
+                Modifier
+                    .align(Alignment.Center)
+                    .width(2.dp)
+                    .height(10.dp)
+                    .background(FnColors.Border),
+            )
+        }
+        Text(
+            text = "${if (gainDb > 0f) "+" else ""}${"%.1f".format(gainDb)} dB",
+            color = if (gainDb > 0f) FnColors.Coral else FnColors.Text,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(64.dp),
+        )
+        EqualizerStepButton(
+            label = "−",
+            description = "降低 ${frequencyHz} Hz 频段增益",
+            enabled = gainDb > EQUALIZER_GAIN_MIN,
+            onClick = { onGainChange(gainDb - 1f) },
+            modifier = Modifier
+                .focusProperties {
+                    up = minusUp
+                    down = minusDown
+                    left = FocusRequester.Cancel
+                    right = plusFocus
+                }
+                .focusRequester(minusFocus),
+        )
+        EqualizerStepButton(
+            label = "+",
+            description = "提高 ${frequencyHz} Hz 频段增益",
+            enabled = gainDb < EQUALIZER_GAIN_MAX,
+            onClick = { onGainChange(gainDb + 1f) },
+            modifier = Modifier
+                .focusProperties {
+                    up = plusUp
+                    down = plusDown
+                    left = minusFocus
+                    right = FocusRequester.Cancel
+                }
+                .focusRequester(plusFocus),
+        )
+    }
+}
+
+@Composable
+private fun EqualizerStepButton(
+    label: String,
+    description: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        modifier
+            .size(34.dp)
+            .clip(CircleShape)
+            .background(
+                when {
+                    !enabled -> FnColors.Disabled.copy(alpha = 0.4f)
+                    focused -> FnColors.Coral
+                    else -> FnColors.Control
+                },
+            )
+            .border(
+                if (focused) 1.5.dp else 0.5.dp,
+                if (focused) FnColors.Coral else FnColors.Border,
+                CircleShape,
+            )
+            .clickable(enabled = enabled, onClick = onClick)
+            .focusable(enabled = enabled)
+            .onFocusChanged { focused = it.isFocused }
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = FnColors.Text)
+    }
 }

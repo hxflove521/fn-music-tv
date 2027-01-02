@@ -9,7 +9,10 @@ import com.fnmusic.tv.core.model.preferences.AudioSpectrumBarWidth
 import com.fnmusic.tv.core.model.preferences.AppThemeMode
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumColorMode
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumStyle
+import com.fnmusic.tv.core.model.preferences.EQUALIZER_GAIN_MAX
+import com.fnmusic.tv.core.model.preferences.EqualizerPreset
 import com.fnmusic.tv.core.model.preferences.CacheBudget
+import com.fnmusic.tv.core.model.preferences.equalizerGains
 import com.fnmusic.tv.core.model.preferences.HomeEntry
 import com.fnmusic.tv.core.model.preferences.HomeSection
 import com.fnmusic.tv.core.model.preferences.LyricsBackgroundKind
@@ -18,6 +21,7 @@ import com.fnmusic.tv.core.model.preferences.LyricsFontFamily
 import com.fnmusic.tv.core.model.preferences.LyricsFontSize
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -242,5 +246,28 @@ class AppPreferencesTest {
         context.getSharedPreferences("app_preferences", Context.MODE_PRIVATE)
             .edit().putString("app_theme_mode", "Removed").commit()
         assertEquals(AppThemeMode.Dark, AppPreferences(context, localStore).state.value.appThemeMode)
+    }
+
+    @Test fun `equalizer preset and custom gains persist`() {
+        val preferences = AppPreferences(context, localStore)
+        assertEquals(EqualizerPreset.Flat, preferences.state.value.equalizerPreset)
+        assertArrayEquals(floatArrayOf(0f, 0f, 0f, 0f, 0f), preferences.state.value.equalizerGains(), 0.001f)
+
+        preferences.setEqualizerPreset(EqualizerPreset.Rock)
+        assertEquals(EqualizerPreset.Rock, AppPreferences(context, localStore).state.value.equalizerPreset)
+        assertArrayEquals(EqualizerPreset.Rock.gains, AppPreferences(context, localStore).state.value.equalizerGains(), 0.001f)
+
+        preferences.setEqualizerBandGain(2, 7f)
+        val restored = AppPreferences(context, localStore).state.value
+        val rockGains = EqualizerPreset.Rock.gains!!
+        assertEquals(EqualizerPreset.Custom, restored.equalizerPreset)
+        assertArrayEquals(
+            floatArrayOf(rockGains[0], rockGains[1], 7f, rockGains[3], rockGains[4]),
+            restored.equalizerGains(),
+            0.001f,
+        )
+
+        preferences.setEqualizerBandGain(2, 99f)
+        assertEquals(EQUALIZER_GAIN_MAX, AppPreferences(context, localStore).state.value.equalizerGains()[2], 0.001f)
     }
 }

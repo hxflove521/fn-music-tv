@@ -69,7 +69,7 @@ internal fun createPlaybackRenderersFactory(context: Context): DefaultRenderersF
             enableFloatOutput: Boolean,
             enableAudioOutputPlaybackParameters: Boolean,
         ): AudioSink = DefaultAudioSink.Builder(context)
-            .setAudioProcessors(arrayOf(SpectrumAudioProcessor()))
+            .setAudioProcessors(arrayOf(EqualizerAudioProcessor(), SpectrumAudioProcessor()))
             .setEnableFloatOutput(enableFloatOutput)
             .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParameters)
             .build()

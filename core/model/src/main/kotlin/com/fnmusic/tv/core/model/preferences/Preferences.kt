@@ -40,6 +40,25 @@ const val SPECTRUM_OPACITY_MIN = 20
 const val SPECTRUM_OPACITY_MAX = 100
 const val SPECTRUM_OPACITY_DEFAULT = 80
 
+const val EQUALIZER_BAND_COUNT = 5
+val EQUALIZER_BAND_FREQUENCIES_HZ = intArrayOf(60, 230, 910, 3600, 14000)
+const val EQUALIZER_GAIN_MIN = -12f
+const val EQUALIZER_GAIN_MAX = 12f
+
+/** 音效均衡预设；[Custom] 使用用户保存的 5 段自定义增益，[Flat] 为原声（直通）。 */
+enum class EqualizerPreset(val label: String, val gains: FloatArray?) {
+    Flat("原声", floatArrayOf(0f, 0f, 0f, 0f, 0f)),
+    Pop("流行", floatArrayOf(-1f, 2f, 4f, 2f, -1f)),
+    Rock("摇滚", floatArrayOf(5f, 3f, -2f, 3f, 5f)),
+    Jazz("爵士", floatArrayOf(3f, 1f, 0f, 2f, 4f)),
+    Classical("古典", floatArrayOf(4f, 2f, -1f, 3f, 4f)),
+    Electronic("电子", floatArrayOf(6f, 3f, -1f, 2f, 5f)),
+    Vocal("人声", floatArrayOf(-2f, 2f, 5f, 3f, 0f)),
+    Bass("低音增强", floatArrayOf(8f, 5f, 0f, -1f, -1f)),
+    Treble("高音增强", floatArrayOf(-1f, 0f, 2f, 6f, 8f)),
+    Custom("自定义", null),
+}
+
 enum class LyricsBackgroundKind { Image, Video }
 
 /**
@@ -82,7 +101,13 @@ data class AppPreferencesState(
     val spectrumBarWidth: AudioSpectrumBarWidth = AudioSpectrumBarWidth.Medium,
     val appThemeMode: AppThemeMode = AppThemeMode.Dark,
     val homeVisibility: HomeVisibility = HomeVisibility(),
+    val equalizerPreset: EqualizerPreset = EqualizerPreset.Flat,
+    val equalizerCustomGains: List<Float> = List(EQUALIZER_BAND_COUNT) { 0f },
 )
+
+/** 当前生效的 5 段增益（dB）；自定义预设取已保存的自定义增益。 */
+fun AppPreferencesState.equalizerGains(): FloatArray =
+    (equalizerPreset.gains ?: equalizerCustomGains.toFloatArray()).copyOf()
 
 data class CacheUsage(
     val artworkBytes: Long,
@@ -131,6 +156,20 @@ fun audioSpectrumBarWidthFromStored(raw: String?): AudioSpectrumBarWidth =
 fun appThemeModeFromStored(raw: String?): AppThemeMode =
     raw?.let { stored -> AppThemeMode.entries.firstOrNull { it.name == stored } }
         ?: AppThemeMode.Dark
+
+fun equalizerPresetFromStored(raw: String?): EqualizerPreset =
+    raw?.let { stored -> EqualizerPreset.entries.firstOrNull { it.name == stored } }
+        ?: EqualizerPreset.Flat
+
+fun equalizerGainsFromStored(raw: String?): List<Float> {
+    if (raw.isNullOrBlank()) return List(EQUALIZER_BAND_COUNT) { 0f }
+    val parsed = raw.split(',').mapNotNull { it.trim().toFloatOrNull() }
+    return if (parsed.size == EQUALIZER_BAND_COUNT) {
+        parsed.map { it.coerceIn(EQUALIZER_GAIN_MIN, EQUALIZER_GAIN_MAX) }
+    } else {
+        List(EQUALIZER_BAND_COUNT) { 0f }
+    }
+}
 
 fun homeVisibilityFromStored(entriesRaw: String?, sectionsRaw: String?): HomeVisibility = HomeVisibility(
     entries = homeEntriesFromStored(entriesRaw),
