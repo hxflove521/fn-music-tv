@@ -118,6 +118,7 @@ import com.fnmusic.tv.core.model.playback.PlaybackQueueItem
 import com.fnmusic.tv.core.model.playback.NowPlayingIdentity
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumBarWidth
 import com.fnmusic.tv.core.model.preferences.AudioSpectrumStyle
+import com.fnmusic.tv.core.model.preferences.EqualizerPreset
 import com.fnmusic.tv.core.model.preferences.LyricsBackgroundKind
 import com.fnmusic.tv.core.model.preferences.LyricsBackgroundPolicy
 import com.fnmusic.tv.core.model.preferences.LyricsFontSize
@@ -454,6 +455,7 @@ internal fun ImmersivePlayer(
     var controlsVisible by remember { mutableStateOf(true) }
     var queueVisible by remember { mutableStateOf(false) }
     var stylePickerVisible by remember { mutableStateOf(false) }
+    var equalizerPickerVisible by remember { mutableStateOf(false) }
     var consumeBackKeyUp by remember { mutableStateOf(false) }
     var consumeCenterKeyUp by remember { mutableStateOf(false) }
     var interactionEpoch by remember { mutableStateOf(0) }
@@ -466,7 +468,9 @@ internal fun ImmersivePlayer(
     val favoriteFocus = remember { FocusRequester() }
     val queueFocus = remember { FocusRequester() }
     val styleFocus = remember { FocusRequester() }
+    val equalizerFocus = remember { FocusRequester() }
     val stylePickerFocuses = remember { List(PlayerStyle.entries.size) { FocusRequester() } }
+    val equalizerPickerFocuses = remember { List(EqualizerPreset.entries.size) { FocusRequester() } }
     val exitRoamFocus = remember { FocusRequester() }
     val statusRetryFocus = remember { FocusRequester() }
     val context = LocalContext.current
@@ -479,6 +483,7 @@ internal fun ImmersivePlayer(
     }
     fun dismissPlayerChrome() {
         stylePickerVisible = false
+        equalizerPickerVisible = false
         queueVisible = false
         controlsVisible = false
         playerFocus.requestFocus()
@@ -489,6 +494,14 @@ internal fun ImmersivePlayer(
         actionScope.launch {
             yield()
             runCatching { styleFocus.requestFocus() }
+        }
+    }
+    fun closeEqualizerPicker() {
+        equalizerPickerVisible = false
+        revealControls()
+        actionScope.launch {
+            yield()
+            runCatching { equalizerFocus.requestFocus() }
         }
     }
     val title = metadata?.title?.takeUnless(String::isBlank)
@@ -525,8 +538,8 @@ internal fun ImmersivePlayer(
         canRetryPresentation = presentation.canRetry,
         playbackError = playback.error?.displayName,
     )?.retry != null
-    LaunchedEffect(interactionEpoch, controlsVisible, queueVisible, stylePickerVisible) {
-        if (controlsVisible && !queueVisible && !stylePickerVisible) {
+    LaunchedEffect(interactionEpoch, controlsVisible, queueVisible, stylePickerVisible, equalizerPickerVisible) {
+        if (controlsVisible && !queueVisible && !stylePickerVisible && !equalizerPickerVisible) {
             delay(5_000)
             controlsVisible = false
         }
@@ -549,18 +562,28 @@ internal fun ImmersivePlayer(
             runCatching { queueFocus.requestFocus() }
         }
     }
-    BackHandler(queueVisible || controlsVisible || stylePickerVisible) {
-        if (stylePickerVisible) closeStylePicker() else dismissPlayerChrome()
+    BackHandler(queueVisible || controlsVisible || stylePickerVisible || equalizerPickerVisible) {
+        when {
+            stylePickerVisible -> closeStylePicker()
+            equalizerPickerVisible -> closeEqualizerPicker()
+            else -> dismissPlayerChrome()
+        }
     }
     Box(
         Modifier.fillMaxSize()
             .background(PlayerColors.Background)
             .focusRequester(playerFocus)
             .dismissPlayerChromeOnBack(
-                chromeVisible = controlsVisible || queueVisible || stylePickerVisible,
+                chromeVisible = controlsVisible || queueVisible || stylePickerVisible || equalizerPickerVisible,
                 consumeBackKeyUp = consumeBackKeyUp,
                 setConsumeBackKeyUp = { consumeBackKeyUp = it },
-                onDismiss = { if (stylePickerVisible) closeStylePicker() else dismissPlayerChrome() },
+                onDismiss = {
+                    when {
+                        stylePickerVisible -> closeStylePicker()
+                        equalizerPickerVisible -> closeEqualizerPicker()
+                        else -> dismissPlayerChrome()
+                    }
+                },
             )
             .revealPlayerChromeOnKey(
                 chromeVisible = controlsVisible,
@@ -569,8 +592,8 @@ internal fun ImmersivePlayer(
                 onCenter = container.playbackController::playPause,
                 onReveal = ::revealControls,
             )
-            .pointerInput(controlsVisible, queueVisible) {
-                if (!controlsVisible && !queueVisible) {
+            .pointerInput(controlsVisible, queueVisible, stylePickerVisible, equalizerPickerVisible) {
+                if (!controlsVisible && !queueVisible && !stylePickerVisible && !equalizerPickerVisible) {
                     detectTapGestures { revealControls() }
                 }
             }
@@ -655,6 +678,8 @@ internal fun ImmersivePlayer(
                     modeFocus = modeFocus,
                     queueFocus = queueFocus,
                     styleFocus = styleFocus,
+                    equalizerFocus = equalizerFocus,
+                    equalizerPreset = preferences.equalizerPreset,
                     playerStyle = preferences.playerStyle,
                     exitRoamFocus = exitRoamFocus,
                     statusRetryFocus = statusRetryFocus,
@@ -690,7 +715,13 @@ internal fun ImmersivePlayer(
                     onCyclePlayMode = { container.playbackController.cyclePlayMode() },
                     onOpenStylePicker = {
                         revealControls()
+                        equalizerPickerVisible = false
                         stylePickerVisible = true
+                    },
+                    onOpenEqualizerPicker = {
+                        revealControls()
+                        stylePickerVisible = false
+                        equalizerPickerVisible = true
                     },
                     onOpenQueue = {
                         if (playback.queueItems.isEmpty()) {
@@ -729,6 +760,14 @@ internal fun ImmersivePlayer(
                 },
                 onSelectSpectrum = container.appPreferences::setSpectrumStyle,
                 onSelectSpectrumBarWidth = container.appPreferences::setSpectrumBarWidth,
+                onInteraction = ::revealControls,
+            )
+        }
+        if (equalizerPickerVisible) {
+            PlayerEqualizerPicker(
+                current = preferences.equalizerPreset,
+                focusRequesters = equalizerPickerFocuses,
+                onSelect = container.appPreferences::setEqualizerPreset,
                 onInteraction = ::revealControls,
             )
         }
@@ -2071,6 +2110,8 @@ internal fun PlayerControlOverlay(
     modeFocus: FocusRequester,
     queueFocus: FocusRequester,
     styleFocus: FocusRequester,
+    equalizerFocus: FocusRequester = FocusRequester(),
+    equalizerPreset: EqualizerPreset = EqualizerPreset.Flat,
     playerStyle: PlayerStyle,
     exitRoamFocus: FocusRequester,
     statusRetryFocus: FocusRequester,
@@ -2087,6 +2128,7 @@ internal fun PlayerControlOverlay(
     onToggleFavorite: () -> Unit,
     onCyclePlayMode: () -> Unit,
     onOpenStylePicker: () -> Unit,
+    onOpenEqualizerPicker: () -> Unit = {},
     onOpenQueue: () -> Unit,
     onExitRoam: () -> Unit,
     modifier: Modifier = Modifier,
@@ -2263,7 +2305,6 @@ internal fun PlayerControlOverlay(
                     },
                     rightFocus = when {
                         nextEnabled -> nextFocus
-                        roaming -> exitRoamFocus
                         else -> styleFocus
                     },
                     emphasized = true,
@@ -2293,11 +2334,24 @@ internal fun PlayerControlOverlay(
                     focusRequester = styleFocus,
                     upFocus = progressFocus,
                     leftFocus = if (nextEnabled) nextFocus else playFocus,
-                    rightFocus = if (roaming) exitRoamFocus else queueFocus,
+                    rightFocus = equalizerFocus,
                     onFocus = onInteraction,
                     onClick = {
                         onInteraction()
                         onOpenStylePicker()
+                    },
+                )
+                PlayerSideActionButton(
+                    glyph = PlayerSideActionGlyph.Equalizer,
+                    description = "音效均衡，当前：${equalizerPreset.label}",
+                    focusRequester = equalizerFocus,
+                    upFocus = progressFocus,
+                    leftFocus = styleFocus,
+                    rightFocus = if (roaming) exitRoamFocus else queueFocus,
+                    onFocus = onInteraction,
+                    onClick = {
+                        onInteraction()
+                        onOpenEqualizerPicker()
                     },
                 )
                 PlayerSideActionButton(
@@ -2306,7 +2360,7 @@ internal fun PlayerControlOverlay(
                     description = if (roaming) "退出漫游" else "播放队列，共 $queueCount 首",
                     focusRequester = if (roaming) exitRoamFocus else queueFocus,
                     upFocus = progressFocus,
-                    leftFocus = styleFocus,
+                    leftFocus = equalizerFocus,
                     onFocus = onInteraction,
                     onClick = {
                         onInteraction()
@@ -2415,6 +2469,7 @@ private enum class PlayerSideActionGlyph {
     Sequence,
     Queue,
     Layout,
+    Equalizer,
 }
 
 private fun playModeGlyph(mode: PlayMode): PlayerSideActionGlyph = when (mode) {
@@ -2515,6 +2570,13 @@ private fun PlayerSideActionIcon(glyph: PlayerSideActionGlyph) {
                 line(0.83f, 0.78f, 0.17f, 0.78f)
                 line(0.17f, 0.78f, 0.17f, 0.22f)
                 line(0.45f, 0.22f, 0.45f, 0.78f)
+            }
+            PlayerSideActionGlyph.Equalizer -> {
+                val knobs = listOf(0.25f to 0.62f, 0.50f to 0.34f, 0.75f to 0.50f)
+                knobs.forEach { (x, y) ->
+                    line(x, 0.18f, x, 0.82f)
+                    drawCircle(iconColor, 2.2.dp.toPx(), androidx.compose.ui.geometry.Offset(size.width * x, size.height * y))
+                }
             }
         }
     }
@@ -2728,6 +2790,115 @@ private fun PlayerStylePicker(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PlayerEqualizerPicker(
+    current: EqualizerPreset,
+    focusRequesters: List<FocusRequester>,
+    onSelect: (EqualizerPreset) -> Unit,
+    onInteraction: () -> Unit,
+) {
+    val presetRows = EqualizerPreset.entries.chunked(6)
+    val rowSize = presetRows.first().size
+    LaunchedEffect(current) {
+        yield()
+        val index = EqualizerPreset.entries.indexOf(current).coerceAtLeast(0)
+        runCatching { focusRequesters.getOrNull(index)?.requestFocus() }
+    }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        Column(
+            Modifier.padding(bottom = 136.dp)
+                .background(PlayerColors.Panel, RoundedCornerShape(10.dp))
+                .border(0.75.dp, PlayerColors.PanelBorder, RoundedCornerShape(10.dp))
+                .padding(horizontal = 18.dp, vertical = 13.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("音效均衡 · 当前：${current.label}", color = PlayerColors.Muted, fontSize = 11.sp, lineHeight = 13.sp)
+            Spacer(Modifier.height(9.dp))
+            presetRows.forEachIndexed { rowIndex, rowPresets ->
+                if (rowIndex > 0) Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    rowPresets.forEach { preset ->
+                        val index = EqualizerPreset.entries.indexOf(preset)
+                        val column = index % rowSize
+                        val selected = preset == current
+                        val shape = RoundedCornerShape(17.dp)
+                        Button(
+                            onClick = {
+                                onInteraction()
+                                onSelect(preset)
+                            },
+                            modifier = Modifier.width(96.dp).height(34.dp)
+                                .focusProperties {
+                                    up = if (rowIndex == 0) {
+                                        FocusRequester.Cancel
+                                    } else {
+                                        focusRequesters.getOrNull(column) ?: focusRequesters.first()
+                                    }
+                                    down = if (rowIndex == presetRows.lastIndex) {
+                                        FocusRequester.Cancel
+                                    } else {
+                                        focusRequesters.getOrNull(index + rowSize) ?: focusRequesters.last()
+                                    }
+                                    left = when {
+                                        column > 0 -> focusRequesters.getOrNull(index - 1)
+                                        rowIndex > 0 -> focusRequesters.getOrNull(rowSize - 1)
+                                        else -> FocusRequester.Cancel
+                                    } ?: FocusRequester.Cancel
+                                    right = when {
+                                        column < rowPresets.lastIndex -> focusRequesters.getOrNull(index + 1)
+                                        rowIndex < presetRows.lastIndex ->
+                                            focusRequesters.getOrNull((rowIndex + 1) * rowSize)
+                                        else -> FocusRequester.Cancel
+                                    } ?: FocusRequester.Cancel
+                                }
+                                .focusRequester(focusRequesters[index])
+                                .onFocusChanged { if (it.isFocused) onInteraction() }
+                                .semantics {
+                                    contentDescription = "音效均衡预设：${preset.label}"
+                                    this.selected = selected
+                                },
+                            shape = ButtonDefaults.shape(shape, shape, shape, shape, shape),
+                            scale = ButtonDefaults.scale(focusedScale = 1.05f),
+                            colors = ButtonDefaults.colors(
+                                containerColor = if (selected) PlayerColors.Selected else PlayerColors.Control,
+                                contentColor = PlayerColors.Text,
+                                focusedContainerColor = FnColors.Coral,
+                                focusedContentColor = FnColors.CheckText,
+                                pressedContainerColor = FnColors.Coral,
+                                pressedContentColor = FnColors.CheckText,
+                            ),
+                            border = ButtonDefaults.border(
+                                border = Border(
+                                    BorderStroke(
+                                        if (selected) 1.5.dp else 0.5.dp,
+                                        if (selected) FnColors.Coral else PlayerColors.Border,
+                                    ),
+                                    shape = shape,
+                                ),
+                                focusedBorder = Border(BorderStroke(1.5.dp, FnColors.Coral), shape = shape),
+                                pressedBorder = Border(BorderStroke(1.5.dp, FnColors.Coral), shape = shape),
+                            ),
+                            contentPadding = PaddingValues(0.dp),
+                        ) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text(
+                                    preset.label,
+                                    fontSize = 11.sp,
+                                    lineHeight = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(7.dp))
+            Text("按返回键关闭", color = PlayerColors.Muted, fontSize = 10.sp, lineHeight = 12.sp)
         }
     }
 }

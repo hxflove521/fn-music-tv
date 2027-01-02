@@ -401,10 +401,13 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                     height = 124.dp,
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        EqualizerPreset.entries.chunked(6).forEachIndexed { rowIndex, rowPresets ->
+                        val presetRows = EqualizerPreset.entries.chunked(6)
+                        val rowSize = presetRows.first().size
+                        presetRows.forEachIndexed { rowIndex, rowPresets ->
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 rowPresets.forEach { preset ->
                                     val index = EqualizerPreset.entries.indexOf(preset)
+                                    val column = index % rowSize
                                     SettingsChoiceButton(
                                         label = preset.label,
                                         selected = preferences.equalizerPreset == preset,
@@ -419,13 +422,27 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                                                         spectrumBarWidthFocuses.first()
                                                     }
                                                 } else {
-                                                    equalizerPresetFocuses.first()
+                                                    equalizerPresetFocuses.getOrNull(column)
+                                                        ?: equalizerPresetFocuses.first()
                                                 }
-                                                down = if (rowIndex == 0) {
-                                                    equalizerPresetFocuses.first()
-                                                } else {
+                                                down = if (rowIndex == presetRows.lastIndex) {
                                                     equalizerMinusFocuses.first()
+                                                } else {
+                                                    equalizerPresetFocuses.getOrNull(index + rowSize)
+                                                        ?: equalizerPresetFocuses.last()
                                                 }
+                                                left = when {
+                                                    column > 0 -> equalizerPresetFocuses.getOrNull(index - 1)
+                                                    rowIndex > 0 -> equalizerPresetFocuses.getOrNull(rowSize - 1)
+                                                    else -> FocusRequester.Cancel
+                                                } ?: FocusRequester.Cancel
+                                                right = when {
+                                                    column < rowPresets.lastIndex ->
+                                                        equalizerPresetFocuses.getOrNull(index + 1)
+                                                    rowIndex < presetRows.lastIndex ->
+                                                        equalizerPresetFocuses.getOrNull((rowIndex + 1) * rowSize)
+                                                    else -> FocusRequester.Cancel
+                                                } ?: FocusRequester.Cancel
                                             }
                                             .focusRequester(equalizerPresetFocuses[index])
                                             .semantics { contentDescription = "均衡预设：${preset.label}" },
@@ -450,9 +467,9 @@ internal fun SettingsScreen(container: AuthenticatedAppDependencies) {
                                 onGainChange = { container.appPreferences.setEqualizerBandGain(band, it) },
                                 minusFocus = equalizerMinusFocuses[band],
                                 plusFocus = equalizerPlusFocuses[band],
-                                minusUp = if (band == 0) equalizerPresetFocuses.first() else equalizerMinusFocuses[band - 1],
+                                minusUp = if (band == 0) equalizerPresetFocuses.last() else equalizerMinusFocuses[band - 1],
                                 minusDown = equalizerMinusFocuses.getOrNull(band + 1) ?: lyricsSizeFocuses.first(),
-                                plusUp = if (band == 0) equalizerPresetFocuses.first() else equalizerPlusFocuses[band - 1],
+                                plusUp = if (band == 0) equalizerPresetFocuses.last() else equalizerPlusFocuses[band - 1],
                                 plusDown = equalizerPlusFocuses.getOrNull(band + 1) ?: lyricsSizeFocuses.first(),
                             )
                         }
